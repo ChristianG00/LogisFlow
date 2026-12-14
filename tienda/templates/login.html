@@ -11,7 +11,7 @@
         body { min-height: 100vh; display: flex; flex-direction: column; background: #fbf9f8; color: var(--ink); }
         .login-shell { max-width: 920px; flex: 1; display: flex; align-items: center; }
         .login-card { overflow: hidden; border: 1px solid #ece3e7; border-radius: 14px; box-shadow: 0 16px 34px rgba(83,46,64,.08); background: #fff; }
-        .brand-panel { position: relative; min-height: 470px; overflow: hidden; background: #342a34; color: white; }
+        .brand-panel { position: relative; min-height: 470px; overflow: hidden; background: #74445f; color: white; }
         .brand-panel::before, .brand-panel::after { display: none; }
         .brand-content { position: relative; z-index: 1; }
         .brand-icon { width: 60px; height: 60px; display: inline-flex; align-items: center; justify-content: center; border-radius: 12px; background: rgba(255,255,255,.12); font-size: 1.65rem; }
@@ -21,6 +21,10 @@
         .input-group-text { color: #a13b6b; border-color: #e2d6db; background: #fff6f9; }
         .login-button { min-height: 50px; border: 0; border-radius: 10px; background: #c4447b; box-shadow: 0 9px 18px rgba(196,68,123,.18); }
         .login-button:hover { background: #a52f62; }
+        .demo-access { display: flex; gap: .75rem; align-items: flex-start; padding: .9rem 1rem; border: 1px solid #efd7e1; border-radius: 10px; background: #fff7fa; }
+        .demo-access-icon { width: 34px; height: 34px; flex: 0 0 34px; display: inline-flex; align-items: center; justify-content: center; color: #a13b6b; border-radius: 50%; background: #ffe7f0; }
+        .demo-access-title { color: #8d315b; font-size: .68rem; font-weight: 800; letter-spacing: .08em; }
+        .demo-access code { color: #49313f; font-size: .83rem; font-weight: 700; }
     </style>
 </head>
 <body>
@@ -34,6 +38,13 @@
                 {% if error %}<div class="alert alert-danger border-0 rounded-3 small py-2"><i class="bi bi-exclamation-circle me-1"></i>{{ error }}</div>{% endif %}
                 <button type="submit" class="btn btn-primary login-button w-100 fw-bold">Ingresar al panel <i class="bi bi-arrow-right ms-1"></i></button>
             </form>
+            <aside class="demo-access mt-4" aria-label="Datos de acceso para la presentación">
+                <span class="demo-access-icon"><i class="bi bi-easel2"></i></span>
+                <div>
+                    <span class="demo-access-title d-block mb-1">ACCESO PARA LA PRESENTACIÓN</span>
+                    <div class="small text-secondary">Usuario: <code>christian</code> &nbsp;·&nbsp; Clave: <code>osman123</code></div>
+                </div>
+            </aside>
             <div class="text-center mt-4"><a href="{% url 'catalogo' %}" class="small text-secondary text-decoration-none"><i class="bi bi-arrow-left me-1"></i>Volver a la tienda pública</a></div>
         </div></div>
     </div></section></main>
