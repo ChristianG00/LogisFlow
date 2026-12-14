@@ -6,8 +6,9 @@ import logging
 import os
 import re
 import secrets
+import unicodedata
 from datetime import timedelta
-from decimal import Decimal, InvalidOperation
+from decimal import Decimal, InvalidOperation, ROUND_CEILING
 from io import BytesIO
 from urllib.error import URLError
 from urllib.parse import urlencode
@@ -23,8 +24,8 @@ from django.contrib import messages
 from django.contrib.admin.views.decorators import staff_member_required
 from django.core.mail import send_mail
 from django.db import transaction
-from django.db.models import F
-from django.http import HttpResponse, HttpResponseBadRequest, HttpResponseForbidden
+from django.db.models import F, Q
+from django.http import HttpResponse, HttpResponseBadRequest, HttpResponseForbidden, JsonResponse
 from django.urls import reverse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils.encoding import force_bytes, force_str
@@ -53,11 +54,12 @@ from .forms import (
 from .logistica import (
     OPCIONES_ENTREGA,
     ESTACIONES_METRO,
+    formatear_direccion_courier,
     estaciones_metro_para_checkout,
     tarifas_metro_para_checkout,
     informacion_entrega,
 )
-from .models import Cliente, DetallePedido, IncidenteTecnico, PagoPendiente, Pedido, Producto, SolicitudPrivacidad, VarianteProducto
+from .models import Cliente, DetallePedido, IncidenteTecnico, PagoPendiente, Pedido, Producto, RegistroCalculoPrecio, SolicitudPrivacidad, VarianteProducto, normalizar_texto_inicial
 from .privacidad import anonimizar_datos_vencidos
 
 
@@ -88,6 +90,63 @@ class PagoNoConfirmado(ValueError):
     pass
 
 
+def _cotizar_starken(comuna):
+    comuna_limpia = normalizar_texto_inicial(comuna)
+    if not re.fullmatch(r'[A-Za-zÁÉÍÓÚÜÑáéíóúüñ\- ]{3,80}', comuna_limpia):
+        raise ValueError('Ingresa una comuna válida para calcular el flete.')
+
+    clave = ''.join(
+        caracter for caracter in unicodedata.normalize('NFD', comuna_limpia)
+        if unicodedata.category(caracter) != 'Mn'
+    )
+    clave = re.sub(r'[^A-Z]', '', clave.upper())
+    comunas_rm = {
+        'SANTIAGO', 'PROVIDENCIA', 'NUNOA', 'LASCONDES', 'VITACURA', 'LOBARNECHEA',
+        'LAREINA', 'MACUL', 'PENALOLEN', 'LAFLORIDA', 'SANMIGUEL', 'ESTACIONCENTRAL',
+        'INDEPENDENCIA', 'RECOLETA', 'QUILICURA', 'PUDAHUEL', 'MAIPU', 'CERRILLOS',
+        'QUINTANORMAL', 'RENCA', 'CONCHALI', 'HUECHURABA', 'LOPRADO', 'CERRO NAVIA',
+        'SANJOAQUIN', 'PEDROAGUIRRECERDA', 'LACISTERNA', 'ELBOSQUE', 'LAGRANJA',
+        'SANRAMON', 'LAPINTANA', 'PUENTEALTO', 'PIRQUE', 'SANJOSEDEMAIPO', 'COLINA',
+        'LAMPA', 'TILTIL', 'PADREHURTADO', 'TALAGANTE', 'ELMONTE', 'ISLADEMAIPO',
+        'MELIPILLA', 'MARIAPINTO', 'CURACAVI', 'SANBERNARDO', 'CALERADETANGO', 'BUIN',
+        'PAINE',
+    }
+    comunas_cercanas = {
+        'VALPARAISO', 'VINADELMAR', 'QUILPUE', 'VILLAALEMANA',
+        'RANCAGUA', 'MACHALI', 'CURICO', 'TALCA', 'CHILLAN', 'CONCEPCION', 'TALCAHUANO',
+        'SANPEDRODELAPAZ', 'CORONEL', 'LOSANGELES',
+    }
+    comunas_extremas = {
+        'ARICA', 'IQUIQUE', 'CALAMA', 'ANTOFAGASTA', 'COPIAPO', 'PUERTOMONTT',
+        'CASTRO', 'COYHAIQUE', 'PUNTAARENAS', 'PUERTONATALES', 'PORVENIR',
+    }
+
+    if clave in comunas_rm:
+        monto, plazo = 3990, '2 a 3 días hábiles'
+    elif clave in comunas_cercanas:
+        monto, plazo = 4990, '3 a 4 días hábiles'
+    elif clave in comunas_extremas:
+        monto, plazo = 8990, '5 a 7 días hábiles'
+    else:
+        monto, plazo = 6990, '4 a 6 días hábiles'
+
+    return {
+        'courier': 'Starken',
+        'comuna': comuna_limpia,
+        'monto': monto,
+        'plazo': plazo,
+        'simulada': True,
+        'mensaje': (
+            f'Flete estimado para {comuna_limpia}: ${monto:,}. '
+            'Se paga directamente al recibir el despacho y no se suma a Mercado Pago.'
+        ),
+    }
+
+
+def _generar_codigo_starken(codigo_seguimiento):
+    return f'STK-{str(codigo_seguimiento).replace("LF-", "").upper()}'
+
+
 def _destinatarios_incidente_tecnico():
     correos_configurados = os.getenv('TECHNICAL_SUPPORT_EMAILS', '')
     destinatarios = [
@@ -107,6 +166,14 @@ def _perfil_cliente(request):
         return request.user.perfil_cliente
     except Cliente.DoesNotExist:
         return None
+
+
+def _preparar_solicitudes_soporte(solicitudes):
+    # Una consulta solo se considera respondida si existe un mensaje visible para la clienta
+    solicitudes_preparadas = list(solicitudes)
+    for solicitud in solicitudes_preparadas:
+        solicitud.estado_visible = 'Respondida' if (solicitud.respuesta or '').strip() else 'Pendiente de respuesta'
+    return solicitudes_preparadas
 
 
 def _destino_seguro(request, predeterminado):
@@ -228,12 +295,23 @@ def _enviar_confirmacion_pedido(pedido_id):
                 f'· {detalle.cantidad} unidad(es) · ${detalle.precio_unitario * detalle.cantidad}'
             )
 
-    flete = (
-        'Flete Starken: por pagar al recibir el despacho.'
-        if pedido.tipo_entrega == 'Delivery' and not pedido.costo_despacho
-        else f'Despacho: ${pedido.costo_despacho}.' if pedido.costo_despacho
-        else 'Despacho: sin cargo.'
-    )
+    if pedido.tipo_entrega == 'Delivery' and pedido.cotizacion_courier_simulada:
+        flete = (
+            f'Flete Starken estimado: ${pedido.costo_courier_estimado}, '
+            'por pagar al recibir el despacho.'
+        )
+        codigo_courier = (
+            f'Código de despacho asociado: {pedido.codigo_courier}.'
+        )
+    elif pedido.tipo_entrega == 'Delivery' and not pedido.costo_despacho:
+        flete = 'Flete Starken: por pagar al recibir el despacho.'
+        codigo_courier = ''
+    elif pedido.costo_despacho:
+        flete = f'Despacho: ${pedido.costo_despacho}.'
+        codigo_courier = ''
+    else:
+        flete = 'Despacho: sin cargo.'
+        codigo_courier = ''
     mensaje = (
         f'Hola {pedido.cliente.nombre},\n\n'
         'Tu pago fue aprobado y tu pedido quedó confirmado en LogisFlow.\n\n'
@@ -241,10 +319,16 @@ def _enviar_confirmacion_pedido(pedido_id):
         f'Modalidad de entrega: {pedido.get_tipo_entrega_display()}\n'
         f'Plazo estimado: {pedido.plazo_entrega}\n'
         f'{flete}\n'
+        f'{codigo_courier}\n'
         f'Total pagado hoy: ${pedido.pago.total}\n\n'
         'Productos:\n'
         f'{chr(10).join(lineas_productos) or "Sin detalle disponible."}\n\n'
         f'Seguimiento: {pedido.mecanismo_seguimiento}\n\n'
+        'Documentos aceptados al iniciar la compra:\n'
+        f'- Términos y condiciones: versión {pedido.pago.version_terminos}\n'
+        f'- Política de privacidad: versión {pedido.pago.version_privacidad}\n'
+        f'- Política de despacho: versión {pedido.pago.version_despacho}\n'
+        f'- Fecha y hora de aceptación: {timezone.localtime(pedido.pago.documentos_aceptados_en).strftime("%d/%m/%Y %H:%M")}\n\n'
         'Guarda el código de seguimiento. Para consultar tu pedido en la tienda '
         'necesitarás ese código junto con el RUT usado en la compra.\n\n'
         'Equipo LogisFlow'
@@ -518,7 +602,7 @@ def _liberar_reservas_expiradas():
     anonimizar_datos_vencidos()
 
 
-def _crear_pago_con_reserva(form, items, subtotal, entrega):
+def _crear_pago_con_reserva(form, items, subtotal, entrega, cotizacion_courier=None):
     # Reserva stock por 15 minutos antes de ir a pagar
     _liberar_reservas_expiradas()
     with transaction.atomic():
@@ -553,6 +637,9 @@ def _crear_pago_con_reserva(form, items, subtotal, entrega):
             costo_despacho=entrega['costo'],
             plazo_entrega=entrega['plazo'],
             mecanismo_seguimiento=entrega['seguimiento'],
+            comuna_despacho=form.cleaned_data.get('comuna_despacho', ''),
+            costo_courier_estimado=(cotizacion_courier or {}).get('monto', 0),
+            cotizacion_courier_simulada=bool((cotizacion_courier or {}).get('simulada')),
             total=subtotal + entrega['costo'],
             reserva_activa=True,
             reserva_expira_en=expira_en,
@@ -705,6 +792,21 @@ def _confirmar_pago(payment_id, referencia):
             plazo_entrega=pago.plazo_entrega,
             mecanismo_seguimiento=pago.mecanismo_seguimiento,
         )
+        if pago.tipo_entrega == 'Delivery' and pago.cotizacion_courier_simulada:
+            pedido.courier_nombre = 'Starken'
+            pedido.codigo_courier = _generar_codigo_starken(
+                pedido.codigo_seguimiento,
+            )
+            pedido.costo_courier_estimado = pago.costo_courier_estimado
+            pedido.cotizacion_courier_simulada = True
+            pedido.mecanismo_seguimiento = (
+                f'Código de despacho asociado: {pedido.codigo_courier}. '
+                'El código LF de LogisFlow protege la consulta de este pedido.'
+            )
+            pedido.save(update_fields=[
+                'courier_nombre', 'codigo_courier', 'costo_courier_estimado',
+                'cotizacion_courier_simulada', 'mecanismo_seguimiento',
+            ])
         for variante, cantidad, precio in detalle_validado:
             variante.stock -= cantidad
             if pago.reserva_activa:
@@ -829,9 +931,7 @@ def iniciar_sesion_cliente(request):
             **filtro,
         ).first()
         usuario = None
-        if cliente and cliente.usuario_id and not cliente.usuario.is_active:
-            form.add_error(None, 'Confirma primero tu correo para activar la cuenta. Puedes solicitar un nuevo enlace más abajo.')
-        elif cliente and cliente.usuario_id:
+        if cliente and cliente.usuario_id and cliente.usuario.is_active:
             usuario = authenticate(
                 request,
                 username=cliente.usuario.username,
@@ -840,8 +940,7 @@ def iniciar_sesion_cliente(request):
         if usuario and not usuario.is_staff:
             login(request, usuario)
             return redirect(_destino_seguro(request, 'catalogo'))
-        if not (cliente and cliente.usuario_id and not cliente.usuario.is_active):
-            form.add_error(None, 'Correo/celular o contraseña incorrectos.')
+        form.add_error(None, 'Correo, celular o contraseña inválidos.')
     return _mostrar_acceso_cliente(
         request,
         formulario_ingreso=form,
@@ -1019,7 +1118,7 @@ def mi_cuenta(request):
         'cliente': cliente,
         'direccion_form': DireccionClienteForm(instance=cliente),
         'pedidos': pedidos,
-        'solicitudes': cliente.solicitudes_privacidad.all()[:5],
+        'solicitudes': _preparar_solicitudes_soporte(cliente.solicitudes_privacidad.all()[:5]),
     })
 
 
@@ -1043,7 +1142,7 @@ def actualizar_direccion_cliente(request):
         'cliente': cliente,
         'direccion_form': form,
         'pedidos': pedidos,
-        'solicitudes': cliente.solicitudes_privacidad.all()[:5],
+        'solicitudes': _preparar_solicitudes_soporte(cliente.solicitudes_privacidad.all()[:5]),
     }, status=400)
 
 
@@ -1086,7 +1185,7 @@ def descargar_resumen_mis_datos(request):
         from reportlab.lib.pagesizes import A4
         from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
         from reportlab.lib.units import cm
-        from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
+        from reportlab.platypus import KeepTogether, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
     except ImportError:
         logger.exception('No está disponible la dependencia para generar el resumen PDF.')
         return HttpResponse(
@@ -1100,9 +1199,11 @@ def descargar_resumen_mis_datos(request):
         pagesize=A4,
         rightMargin=1.7 * cm,
         leftMargin=1.7 * cm,
-        topMargin=1.7 * cm,
-        bottomMargin=1.7 * cm,
-        title='Resumen de datos personales - LogisFlow',
+        topMargin=2.45 * cm,
+        bottomMargin=1.75 * cm,
+        title='Resumen de datos de cuenta - LogisFlow',
+        author='LogisFlow',
+        subject='Resumen privado de datos de cuenta',
     )
     estilos = getSampleStyleSheet()
     estilos.add(ParagraphStyle(
@@ -1110,8 +1211,8 @@ def descargar_resumen_mis_datos(request):
         parent=estilos['Title'],
         textColor=colors.HexColor('#B4487A'),
         fontName='Helvetica-Bold',
-        fontSize=20,
-        leading=24,
+        fontSize=19,
+        leading=23,
         alignment=TA_LEFT,
         spaceAfter=4,
     ))
@@ -1133,25 +1234,74 @@ def descargar_resumen_mis_datos(request):
         leading=13,
         textColor=colors.HexColor('#39313D'),
     ))
+    estilos.add(ParagraphStyle(
+        name='LogisFlowEtiqueta',
+        parent=estilos['BodyText'],
+        fontName='Helvetica-Bold',
+        fontSize=8,
+        leading=10,
+        textColor=colors.HexColor('#725465'),
+    ))
+    estilos.add(ParagraphStyle(
+        name='LogisFlowDato',
+        parent=estilos['BodyText'],
+        fontName='Helvetica',
+        fontSize=9,
+        leading=12,
+        textColor=colors.HexColor('#302936'),
+    ))
+    estilos.add(ParagraphStyle(
+        name='LogisFlowAviso',
+        parent=estilos['BodyText'],
+        fontName='Helvetica',
+        fontSize=8.4,
+        leading=12,
+        textColor=colors.HexColor('#655665'),
+    ))
+
+    def parrafo(valor, estilo='LogisFlowDato'):
+        return Paragraph(escape(str(valor or 'No registrado')), estilos[estilo])
+
+    def dibujar_encabezado_y_pie(lienzo, documento_actual):
+        ancho, alto = A4
+        lienzo.saveState()
+        lienzo.setFillColor(colors.HexColor('#34233D'))
+        lienzo.rect(0, alto - 1.35 * cm, ancho, 1.35 * cm, fill=1, stroke=0)
+        lienzo.setFillColor(colors.white)
+        lienzo.setFont('Helvetica-Bold', 12)
+        lienzo.drawString(documento_actual.leftMargin, alto - .78 * cm, 'LOGISFLOW')
+        lienzo.setFont('Helvetica', 7.5)
+        lienzo.drawRightString(ancho - documento_actual.rightMargin, alto - .78 * cm, 'RESUMEN PRIVADO DE DATOS')
+        if documento_actual.page > 1:
+            lienzo.setFillColor(colors.HexColor('#725465'))
+            lienzo.setFont('Helvetica-Bold', 8)
+            lienzo.drawString(documento_actual.leftMargin, alto - 1.72 * cm, 'PEDIDOS REGISTRADOS · CONTINUACIÓN')
+        lienzo.setStrokeColor(colors.HexColor('#E7DDE3'))
+        lienzo.line(documento_actual.leftMargin, .98 * cm, ancho - documento_actual.rightMargin, .98 * cm)
+        lienzo.setFillColor(colors.HexColor('#75636F'))
+        lienzo.setFont('Helvetica', 7.3)
+        lienzo.drawString(documento_actual.leftMargin, .62 * cm, 'Documento de uso personal. No incluye contraseñas ni datos de tarjetas.')
+        lienzo.drawRightString(ancho - documento_actual.rightMargin, .62 * cm, f'Página {documento_actual.page}')
+        lienzo.restoreState()
 
     historia = [
-        Paragraph('LogisFlow', estilos['LogisFlowTitulo']),
-        Paragraph('Resumen de datos personales', estilos['Heading2']),
+        Paragraph('Resumen de datos de cuenta', estilos['LogisFlowTitulo']),
+        Paragraph('Información registrada en LogisFlow', estilos['Heading2']),
         Paragraph(
-            f'Generado el {timezone.localtime().strftime("%d/%m/%Y a las %H:%M")}. '
-            'Este documento reúne los datos asociados a tu cuenta y tus pedidos. '
-            'No contiene contraseñas ni datos de tarjetas.',
+            f'Documento emitido el {timezone.localtime().strftime("%d/%m/%Y a las %H:%M")}. '
+            f'Reúne la información asociada a la cuenta de {escape(normalizar_texto_inicial(cliente.nombre))} '
+            'y a sus compras confirmadas. No incluye contraseñas, datos de tarjetas ni CVV.',
             estilos['LogisFlowTexto'],
         ),
         Spacer(1, 0.35 * cm),
-        Paragraph('Datos de la cuenta', estilos['LogisFlowSeccion']),
+        Paragraph('Datos registrados en la cuenta', estilos['LogisFlowSeccion']),
     ]
     filas_perfil = [
-        ['Nombre', cliente.nombre],
-        ['RUT', cliente.rut],
-        ['Correo', cliente.email or 'No registrado'],
-        ['Teléfono', cliente.telefono or 'No registrado'],
-        ['Dirección predeterminada para despacho', cliente.direccion or 'No definida'],
+        [parrafo('Nombre', 'LogisFlowEtiqueta'), parrafo(normalizar_texto_inicial(cliente.nombre))],
+        [parrafo('RUT', 'LogisFlowEtiqueta'), parrafo(cliente.rut)],
+        [parrafo('Correo', 'LogisFlowEtiqueta'), parrafo(cliente.email or 'No registrado')],
+        [parrafo('Teléfono', 'LogisFlowEtiqueta'), parrafo(cliente.telefono or 'No registrado')],
+        [parrafo('Dirección predeterminada para despacho', 'LogisFlowEtiqueta'), parrafo(cliente.direccion or 'No definida')],
     ]
     tabla_perfil = Table(filas_perfil, colWidths=[5.7 * cm, 11.0 * cm])
     tabla_perfil.setStyle(TableStyle([
@@ -1159,71 +1309,80 @@ def descargar_resumen_mis_datos(request):
         ('TEXTCOLOR', (0, 0), (0, -1), colors.HexColor('#34233D')),
         ('FONTNAME', (0, 0), (0, -1), 'Helvetica-Bold'),
         ('FONTNAME', (1, 0), (1, -1), 'Helvetica'),
-        ('FONTSIZE', (0, 0), (-1, -1), 9),
-        ('LEADING', (0, 0), (-1, -1), 12),
         ('VALIGN', (0, 0), (-1, -1), 'TOP'),
-        ('GRID', (0, 0), (-1, -1), 0.35, colors.HexColor('#E1D6DD')),
-        ('LEFTPADDING', (0, 0), (-1, -1), 7),
-        ('RIGHTPADDING', (0, 0), (-1, -1), 7),
-        ('TOPPADDING', (0, 0), (-1, -1), 7),
-        ('BOTTOMPADDING', (0, 0), (-1, -1), 7),
+        ('GRID', (0, 0), (-1, -1), 0.35, colors.HexColor('#E7D9E0')),
+        ('LEFTPADDING', (0, 0), (-1, -1), 8),
+        ('RIGHTPADDING', (0, 0), (-1, -1), 8),
+        ('TOPPADDING', (0, 0), (-1, -1), 8),
+        ('BOTTOMPADDING', (0, 0), (-1, -1), 8),
     ]))
     historia.append(tabla_perfil)
+    historia.extend([
+        Spacer(1, .25 * cm),
+        Table([[Paragraph(
+            'Este resumen sirve para revisar la información registrada. Para rectificar datos, ejercer derechos de privacidad '
+            'o pedir ayuda sobre una compra, se debe utilizar el canal de soporte de LogisFlow.',
+            estilos['LogisFlowAviso'],
+        )]], colWidths=[16.7 * cm], style=TableStyle([
+            ('BACKGROUND', (0, 0), (-1, -1), colors.HexColor('#FFF5F8')),
+            ('BOX', (0, 0), (-1, -1), .45, colors.HexColor('#F0D6E1')),
+            ('LEFTPADDING', (0, 0), (-1, -1), 10),
+            ('RIGHTPADDING', (0, 0), (-1, -1), 10),
+            ('TOPPADDING', (0, 0), (-1, -1), 9),
+            ('BOTTOMPADDING', (0, 0), (-1, -1), 9),
+        ])),
+    ])
     historia.append(Paragraph('Pedidos registrados', estilos['LogisFlowSeccion']))
     if not datos_pedidos:
-        historia.append(Paragraph('No existen pedidos confirmados asociados a esta cuenta.', estilos['LogisFlowTexto']))
+        historia.append(Paragraph('No existen compras confirmadas asociadas a esta cuenta.', estilos['LogisFlowTexto']))
     for pedido in datos_pedidos:
         productos = '<br/>'.join(
-            f"{escape(str(item['producto']))} · talla {escape(str(item['talla']))} · {item['cantidad']} un."
+            f"{escape(normalizar_texto_inicial(item['producto']))} · talla {escape(str(item['talla']))} · {item['cantidad']} unidad{'es' if item['cantidad'] != 1 else ''}"
             for item in pedido['productos']
         ) or 'Sin productos registrados'
-        historia.extend([
+        encabezado_pedido = Table([
+            [
+                Paragraph('CÓDIGO DE SEGUIMIENTO', estilos['LogisFlowEtiqueta']),
+                Paragraph('ESTADO', estilos['LogisFlowEtiqueta']),
+                Paragraph('FECHA DE COMPRA', estilos['LogisFlowEtiqueta']),
+            ],
+            [
+                parrafo(pedido['codigo_seguimiento']),
+                parrafo(pedido['estado']),
+                parrafo(pedido['fecha'].strftime('%d/%m/%Y')),
+            ],
+        ], colWidths=[6.1 * cm, 5.0 * cm, 5.6 * cm])
+        encabezado_pedido.setStyle(TableStyle([
+            ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#F8EAF0')),
+            ('BOX', (0, 0), (-1, -1), .4, colors.HexColor('#E7D9E0')),
+            ('INNERGRID', (0, 0), (-1, -1), .35, colors.HexColor('#E7D9E0')),
+            ('VALIGN', (0, 0), (-1, -1), 'TOP'),
+            ('LEFTPADDING', (0, 0), (-1, -1), 8),
+            ('RIGHTPADDING', (0, 0), (-1, -1), 8),
+            ('TOPPADDING', (0, 0), (-1, -1), 7),
+            ('BOTTOMPADDING', (0, 0), (-1, -1), 7),
+        ]))
+        detalle_pedido = Table([[
             Paragraph(
-                f"<b>{escape(str(pedido['codigo_seguimiento']))}</b> · "
-                f"{pedido['fecha'].strftime('%d/%m/%Y')} · {escape(str(pedido['estado']))}",
+                f"<b>Entrega:</b> {escape(str(pedido['tipo_entrega']))}<br/>"
+                f"<b>Plazo informado:</b> {escape(str(pedido['plazo_entrega']))}<br/>"
+                f"<b>Prendas registradas:</b><br/>{productos}",
                 estilos['LogisFlowTexto'],
             ),
-            Paragraph(
-                f"Entrega: {escape(str(pedido['tipo_entrega']))} · "
-                f"Plazo: {escape(str(pedido['plazo_entrega']))}<br/>"
-                f"Productos: {productos}",
-                estilos['LogisFlowTexto'],
-            ),
-            Spacer(1, 0.2 * cm),
-        ])
+        ]], colWidths=[16.7 * cm])
+        detalle_pedido.setStyle(TableStyle([
+            ('BACKGROUND', (0, 0), (-1, -1), colors.white),
+            ('BOX', (0, 0), (-1, -1), .4, colors.HexColor('#E7D9E0')),
+            ('LEFTPADDING', (0, 0), (-1, -1), 9),
+            ('RIGHTPADDING', (0, 0), (-1, -1), 9),
+            ('TOPPADDING', (0, 0), (-1, -1), 9),
+            ('BOTTOMPADDING', (0, 0), (-1, -1), 9),
+        ]))
+        historia.extend([KeepTogether([encabezado_pedido, detalle_pedido, Spacer(1, .22 * cm)])])
 
-    documento.build(historia)
+    documento.build(historia, onFirstPage=dibujar_encabezado_y_pie, onLaterPages=dibujar_encabezado_y_pie)
     respuesta = HttpResponse(buffer.getvalue(), content_type='application/pdf')
     respuesta['Content-Disposition'] = 'attachment; filename="resumen-mis-datos-logisflow.pdf"'
-    return respuesta
-
-
-@login_required(login_url='iniciar_sesion_cliente')
-def descargar_mis_datos(request):
-    cliente = _perfil_cliente(request)
-    if not cliente:
-        return HttpResponseForbidden('Esta sesión no corresponde a una cuenta de cliente.')
-    datos_pedidos = _datos_exportables_cliente(cliente)
-    respuesta = HttpResponse(
-        json.dumps({
-            'perfil': {
-                'rut': cliente.rut,
-                'nombre': cliente.nombre,
-                'email': cliente.email,
-                'telefono': cliente.telefono,
-                'direccion': cliente.direccion,
-            },
-            'pedidos': [
-                {
-                    **pedido,
-                    'fecha': pedido['fecha'].isoformat(),
-                }
-                for pedido in datos_pedidos
-            ],
-        }, ensure_ascii=False, indent=2),
-        content_type='application/json; charset=utf-8',
-    )
-    respuesta['Content-Disposition'] = 'attachment; filename="mis-datos-logisflow.json"'
     return respuesta
 
 
@@ -1233,6 +1392,9 @@ def solicitar_privacidad(request):
     if request.user.is_authenticated and not cliente:
         return HttpResponseForbidden('Esta sesión no corresponde a una cuenta de cliente.')
     es_invitada = cliente is None
+    solicitudes_cliente = _preparar_solicitudes_soporte(
+        cliente.solicitudes_privacidad.all() if cliente else []
+    )
     tipo_solicitado = request.GET.get('tipo', '')
     formulario_clase = SoporteInvitadoForm if es_invitada else SolicitudPrivacidadForm
     tipos_disponibles = [
@@ -1258,6 +1420,8 @@ def solicitar_privacidad(request):
         ).first()
         if not consulta_resultado:
             consulta_form.add_error(None, 'No encontramos una consulta con esos datos. Revisa el RUT y el código.')
+        else:
+            _preparar_solicitudes_soporte([consulta_resultado])
 
     if request.method == 'POST' and form.is_valid():
         recaptcha_valido, mensaje_recaptcha = _validar_recaptcha(request)
@@ -1286,7 +1450,7 @@ def solicitar_privacidad(request):
                         f'Recibimos tu consulta. Guarda este código para revisar la respuesta: {solicitud.codigo_consulta}',
                     )
                     return redirect(f'{reverse("solicitar_privacidad")}?modo=consultar')
-                messages.success(request, 'Recibimos tu consulta. Podrás ver la respuesta desde Mi cuenta.')
+                messages.success(request, 'Recibimos tu consulta. Podrás revisar la respuesta desde Soporte o Mi cuenta.')
                 return redirect('mi_cuenta')
     return render(request, 'solicitar_privacidad.html', {
         'form': form,
@@ -1295,6 +1459,7 @@ def solicitar_privacidad(request):
         'modo_consulta': modo_consulta,
         'recaptcha_site_key': settings.RECAPTCHA_PUBLIC_KEY,
         'es_invitada': es_invitada,
+        'solicitudes_cliente': solicitudes_cliente,
     })
 
 
@@ -1543,8 +1708,20 @@ def crear_pedido(request):
             form.cleaned_data['estacion_metro'],
             form.cleaned_data['tarifa_metro'],
         )
+        cotizacion_courier = None
+        if form.cleaned_data['tipo_entrega'] == 'Delivery':
+            cotizacion_courier = _cotizar_starken(
+                form.cleaned_data['comuna_despacho'],
+            )
+            entrega['plazo'] = f"{cotizacion_courier['plazo']} tras la confirmación del pago."
+            entrega['seguimiento'] = (
+                f"Flete estimado Starken: ${cotizacion_courier['monto']:,}, por pagar al recibir. "
+                'El código de despacho se habilita al confirmar el pedido.'
+            )
         try:
-            pago = _crear_pago_con_reserva(form, items, total, entrega)
+            pago = _crear_pago_con_reserva(
+                form, items, total, entrega, cotizacion_courier,
+            )
         except CarritoInvalido as exc:
             form.add_error(None, str(exc))
             pago = None
@@ -1601,6 +1778,16 @@ def crear_pedido(request):
     })
 
 
+@require_POST
+def cotizar_courier(request):
+    try:
+        direccion, comuna = formatear_direccion_courier(request.POST.get('direccion', ''))
+        cotizacion = _cotizar_starken(comuna)
+    except ValueError as exc:
+        return JsonResponse({'ok': False, 'mensaje': str(exc)}, status=400)
+    return JsonResponse({'ok': True, 'direccion': direccion, **cotizacion})
+
+
 def pedido_exitoso(request, referencia):
     referencia = str(referencia)
     if referencia not in _referencias_de_sesion(request):
@@ -1646,18 +1833,47 @@ def seguimiento(request):
     })
 
 
+def _datos_legales_tienda():
+    # Los valores se pueden reemplazar por variables de entorno al desplegar la tienda
+    correo_privacidad = os.getenv('ARCO_EMAIL', '').strip()
+    correo_contacto = os.getenv('LOGISFLOW_CORREO_CONTACTO', '').strip() or correo_privacidad
+    rut = os.getenv('LOGISFLOW_RUT_EMPRESA', '').strip()
+    domicilio = os.getenv('LOGISFLOW_DOMICILIO_LEGAL', '').strip()
+    representante = os.getenv('LOGISFLOW_REPRESENTANTE_LEGAL', '').strip()
+
+    return {
+        'razon_social': os.getenv('LOGISFLOW_RAZON_SOCIAL', 'LogisFlow SpA').strip(),
+        'rut': rut or '78.456.123-2',
+        'domicilio': domicilio or 'Edificio 8, Estación Central, Santiago',
+        'representante': representante or 'Antonella Reyes · Representante legal de LogisFlow SpA',
+        'correo_contacto': correo_contacto or 'Canal de contacto no configurado',
+        'correo_privacidad': correo_privacidad,
+        'correo_privacidad_visible': correo_privacidad or 'Canal de privacidad no configurado',
+        'identificacion_completa': bool(
+            rut and domicilio and representante and correo_contacto
+        ),
+    }
+
+
 def politicas_despacho(request):
     return render(request, 'politicas_despacho.html', {
         'opciones_entrega': OPCIONES_ENTREGA.values(),
+        'proveedor': _datos_legales_tienda(),
     })
 
 
 def terminos_condiciones(request):
-    return render(request, 'terminos_condiciones.html')
+    return render(request, 'terminos_condiciones.html', {
+        'proveedor': _datos_legales_tienda(),
+    })
 
 
 def politica_privacidad(request):
-    return render(request, 'politica_privacidad.html')
+    proveedor = _datos_legales_tienda()
+    return render(request, 'politica_privacidad.html', {
+        'proveedor': proveedor,
+        'correo_arco': proveedor['correo_privacidad'],
+    })
 
 
 def iniciar_sesion_administracion(request):
@@ -1706,11 +1922,12 @@ def responder_solicitud_soporte(request, solicitud_id):
         messages.error(request, 'No se envió la respuesta. Escribe al menos 10 caracteres para la clienta.')
         return redirect('dashboard')
 
-    solicitud.respuesta = form.cleaned_data['respuesta']
+    solicitud.respuesta = form.cleaned_data['respuesta'].strip()
     solicitud.estado = 'RESPONDIDA'
     solicitud.respondido_en = timezone.now()
+    solicitud.resuelto_en = solicitud.respondido_en
     solicitud.respondido_por = request.user
-    solicitud.save(update_fields=['respuesta', 'estado', 'respondido_en', 'respondido_por'])
+    solicitud.save(update_fields=['respuesta', 'estado', 'respondido_en', 'resuelto_en', 'respondido_por'])
 
     correo_cliente = (solicitud.cliente.email or '').strip() if solicitud.cliente else ''
     if correo_cliente:
@@ -1795,27 +2012,184 @@ def reportar_incidente_tecnico(request):
 
 @staff_member_required(login_url='login')
 def dashboard(request):
-    pedidos = list(Pedido.objects.exclude(estado='Pendiente').select_related('cliente').order_by('-fecha'))
+    pedidos_queryset, filtros = _pedidos_para_dashboard(request)
+    pedidos = list(pedidos_queryset)
     _preparar_indicadores_sla(pedidos)
     abandonados = PagoPendiente.objects.filter(estado='PENDIENTE').order_by('-creado_en')
-    detalles = DetallePedido.objects.filter(pedido__in=pedidos)
-    ingresos_totales = (
-        sum(detalle.precio_unitario * detalle.cantidad for detalle in detalles)
-        + sum(pedido.costo_despacho for pedido in pedidos)
-    )
+    if filtros['inicio']:
+        abandonados = abandonados.filter(creado_en__gte=filtros['inicio'])
+    detalles = list(DetallePedido.objects.filter(pedido__in=pedidos).select_related('variante__producto'))
+    totales_por_pedido = {pedido.pk: pedido.costo_despacho for pedido in pedidos}
+    ventas_productos = 0
+    unidades_vendidas = 0
+    for detalle in detalles:
+        venta_detalle = detalle.precio_unitario * detalle.cantidad
+        ventas_productos += venta_detalle
+        unidades_vendidas += detalle.cantidad
+        totales_por_pedido[detalle.pedido_id] = totales_por_pedido.get(detalle.pedido_id, 0) + venta_detalle
+    despachos_cobrados = sum(pedido.costo_despacho for pedido in pedidos)
+    total_pagado = ventas_productos + despachos_cobrados
     pedidos_pagados = len(pedidos)
+    productos_vendidos = {}
+    for detalle in detalles:
+        if not detalle.variante_id:
+            continue
+        producto = detalle.variante.producto
+        resumen = productos_vendidos.setdefault(producto.pk, {
+            'nombre': producto.nombre,
+            'unidades': 0,
+            'recaudacion': 0,
+        })
+        resumen['unidades'] += detalle.cantidad
+        resumen['recaudacion'] += detalle.precio_unitario * detalle.cantidad
+    prendas_destacadas = sorted(
+        productos_vendidos.values(), key=lambda item: (item['unidades'], item['recaudacion']), reverse=True,
+    )[:5]
+    maximo_unidades = max((item['unidades'] for item in prendas_destacadas), default=1)
+    for prenda in prendas_destacadas:
+        prenda['porcentaje'] = max(8, int(prenda['unidades'] * 100 / maximo_unidades))
+
+    estados_operativos = [
+        {
+            'nombre': 'Por preparar', 'detalle': 'Pago confirmado, pendiente de preparación',
+            'cantidad': sum(pedido.estado in ('Pendiente', 'Preparando') for pedido in pedidos),
+            'clase': 'preparing', 'icono': 'bi-box-seam',
+        },
+        {
+            'nombre': 'En ruta', 'detalle': 'En entrega o coordinación activa',
+            'cantidad': sum(pedido.estado == 'En Ruta' for pedido in pedidos),
+            'clase': 'route', 'icono': 'bi-truck',
+        },
+        {
+            'nombre': 'Entregados', 'detalle': 'Ciclo de compra finalizado',
+            'cantidad': sum(pedido.estado == 'Entregado' for pedido in pedidos),
+            'clase': 'delivered', 'icono': 'bi-check2-circle',
+        },
+    ]
+    tipos_entrega = []
+    for codigo, nombre, icono in (
+        ('Retiro', 'Retiro', 'bi-house-check'),
+        ('Metro', 'Metro', 'bi-train-front'),
+        ('Delivery', 'Courier', 'bi-truck'),
+    ):
+        cantidad = sum(pedido.tipo_entrega == codigo for pedido in pedidos)
+        tipos_entrega.append({
+            'nombre': nombre, 'cantidad': cantidad, 'icono': icono,
+            'porcentaje': int(cantidad * 100 / pedidos_pagados) if pedidos_pagados else 0,
+        })
+
+    control_plazos = {
+        'en_plazo': 0,
+        'vence_hoy': 0,
+        'revisar': 0,
+        'sin_plazo': 0,
+    }
+    variantes = list(VarianteProducto.objects.select_related('producto'))
+    for pedido in pedidos:
+        if not pedido.sla_aplicable:
+            control_plazos['sin_plazo'] += 1
+        elif pedido.sla_etiqueta in ('En plazo', 'Cumplido'):
+            control_plazos['en_plazo'] += 1
+        elif pedido.sla_etiqueta == 'Vence hoy':
+            control_plazos['vence_hoy'] += 1
+        else:
+            control_plazos['revisar'] += 1
+    stock_disponible = sum(variante.stock_disponible for variante in variantes)
+    stock_reservado = sum(variante.stock_reservado for variante in variantes)
+    productos_disponibles = len({
+        variante.producto_id for variante in variantes if variante.stock_disponible > 0
+    })
+    tallas_agotadas = sum(variante.stock_disponible == 0 for variante in variantes)
+    tallas_stock_bajo = sum(0 < variante.stock_disponible <= 3 for variante in variantes)
+    variantes_reponer = sorted(
+        (variante for variante in variantes if variante.stock_disponible <= 3),
+        key=lambda variante: (variante.stock_disponible, variante.producto.nombre.lower(), variante.talla),
+    )[:6]
+    hoy = timezone.localdate()
+    ventas_diarias = []
+    for dias_atras in range(6, -1, -1):
+        fecha = hoy - timedelta(days=dias_atras)
+        total_dia = sum(
+            totales_por_pedido.get(pedido.pk, 0)
+            for pedido in pedidos
+            if timezone.localtime(pedido.fecha).date() == fecha
+        )
+        ventas_diarias.append({'etiqueta': fecha.strftime('%d/%m'), 'total': total_dia})
+    maximo_venta_diaria = max((dia['total'] for dia in ventas_diarias), default=0)
+    for dia in ventas_diarias:
+        dia['alto'] = max(7, int(dia['total'] * 100 / maximo_venta_diaria)) if maximo_venta_diaria else 0
+        dia['total_formateado'] = _pesos_reporte(dia['total'])
+    solicitudes_soporte = list(SolicitudPrivacidad.objects.select_related('cliente').all())
+    solicitudes_sin_respuesta = [
+        solicitud for solicitud in solicitudes_soporte if not (solicitud.respuesta or '').strip()
+    ]
+    solicitudes_respondidas = [
+        solicitud for solicitud in solicitudes_soporte if (solicitud.respuesta or '').strip()
+    ][:8]
+    consultas_pendientes = len(solicitudes_sin_respuesta)
     context = {
         'pedidos': pedidos, 'abandonados': abandonados, 'productos': Producto.objects.all().order_by('nombre'),
-        'estados': Pedido.ESTADOS, 'total_pedidos': pedidos_pagados, 'ingresos_totales': ingresos_totales,
-        'stock_critico': VarianteProducto.objects.filter(stock__lte=F('stock_reservado') + 3).count(), 'pagos_sin_confirmar': abandonados.count(),
-        'ticket_promedio': int(ingresos_totales / pedidos_pagados) if pedidos_pagados else 0,
-        'clientes_totales': Cliente.objects.count(),
+        'estados': Pedido.ESTADOS, 'total_pedidos': pedidos_pagados,
+        'ventas_productos': _pesos_reporte(ventas_productos), 'unidades_vendidas': unidades_vendidas,
+        'despachos_cobrados': _pesos_reporte(despachos_cobrados),
+        'total_pagado': _pesos_reporte(total_pagado),
+        'tallas_agotadas': tallas_agotadas, 'tallas_stock_bajo': tallas_stock_bajo,
+        'ticket_promedio': _pesos_reporte(int(total_pagado / pedidos_pagados) if pedidos_pagados else 0),
+        'stock_disponible': stock_disponible,
+        'stock_reservado': stock_reservado, 'productos_disponibles': productos_disponibles,
+        'variantes_reponer': variantes_reponer, 'pagos_pendientes': abandonados.count(),
+        'control_plazos': control_plazos, 'estados_operativos': estados_operativos,
+        'tipos_entrega_resumen': tipos_entrega, 'prendas_destacadas': prendas_destacadas,
+        'ventas_diarias': ventas_diarias,
+        'filtro_periodo': filtros['periodo'], 'filtro_estado': filtros['estado'],
+        'filtro_entrega': filtros['entrega'], 'periodo_etiqueta': filtros['etiqueta'],
+        'calculos_precio': RegistroCalculoPrecio.objects.select_related('producto').all()[:12],
+        'periodo_actual': timezone.localdate().strftime('%Y-%m'),
         'form_incidente_tecnico': IncidenteTecnicoForm(),
-        'solicitudes_privacidad': SolicitudPrivacidad.objects.select_related('cliente').filter(
-            estado__in=['PENDIENTE', 'EN_REVISION'],
-        ),
+        'solicitudes_privacidad': solicitudes_sin_respuesta,
+        'solicitudes_respondidas': solicitudes_respondidas,
+        'consultas_pendientes': consultas_pendientes,
+        'incidentes_tecnicos': IncidenteTecnico.objects.all()[:8],
     }
     return render(request, 'dashboard.html', context)
+
+
+def _pedidos_para_dashboard(request):
+    periodos = {
+        'todo': ('Historial completo', None),
+        '7d': ('Últimos 7 días', timezone.now() - timedelta(days=7)),
+        '30d': ('Últimos 30 días', timezone.now() - timedelta(days=30)),
+        'mes': ('Mes en curso', timezone.now().replace(day=1, hour=0, minute=0, second=0, microsecond=0)),
+    }
+    aplicado = request.GET.get('filtrar') == '1'
+    periodo = request.GET.get('periodo', 'todo') if aplicado else 'todo'
+    if periodo not in periodos:
+        periodo = 'todo'
+    estado = request.GET.get('estado', '') if aplicado else ''
+    estados_validos = {codigo for codigo, _ in Pedido.ESTADOS}
+    if estado not in estados_validos:
+        estado = ''
+    entrega = request.GET.get('entrega', '') if aplicado else ''
+    if entrega not in Pedido.TIPOS_ENTREGA:
+        entrega = ''
+
+    etiqueta, inicio = periodos[periodo]
+    pedidos = Pedido.objects.filter(
+        Q(pago__estado='CONFIRMADO') | Q(pago__isnull=True),
+    ).select_related('cliente', 'pago').order_by('-fecha')
+    if inicio:
+        pedidos = pedidos.filter(fecha__gte=inicio)
+    if estado:
+        pedidos = pedidos.filter(estado=estado)
+    if entrega:
+        pedidos = pedidos.filter(tipo_entrega=entrega)
+    return pedidos, {
+        'periodo': periodo,
+        'estado': estado,
+        'entrega': entrega,
+        'inicio': inicio,
+        'etiqueta': etiqueta,
+    }
 
 
 @staff_member_required(login_url='login')
@@ -1891,14 +2265,15 @@ def eliminar_producto(request, producto_id):
 @staff_member_required(login_url='login')
 def exportar_excel(request):
     response = HttpResponse(content_type='text/csv')
-    response['Content-Disposition'] = 'attachment; filename="Reporte_Ventas.csv"'
+    response['Content-Disposition'] = 'attachment; filename="reporte-operativo-logisflow.csv"'
     response.write(u'\ufeff'.encode('utf8'))
     writer = csv.writer(response, delimiter=';')
     writer.writerow([
         'N° Ticket', 'Código seguimiento', 'Fecha', 'Cliente', 'RUT', 'Estado',
         'Modo Entrega', 'Total pagado en Mercado Pago ($)', 'Flete externo', 'Límite SLA', 'Fecha de entrega', 'Resultado SLA',
     ])
-    pedidos = list(Pedido.objects.select_related('cliente').all().order_by('-fecha'))
+    pedidos, _ = _pedidos_para_dashboard(request)
+    pedidos = list(pedidos)
     _preparar_indicadores_sla(pedidos)
     for pedido in pedidos:
         total = (
@@ -1916,6 +2291,282 @@ def exportar_excel(request):
             pedido.fecha_entregado.strftime('%d/%m/%Y %H:%M') if pedido.fecha_entregado else 'Sin registro',
             pedido.sla_etiqueta,
         ])
+    return response
+
+
+def _valor_reporte_calculadora(datos, nombre, etiqueta, maximo):
+    valor_bruto = datos.get(nombre, '0').strip()
+    try:
+        valor = Decimal(valor_bruto or '0')
+    except InvalidOperation as error:
+        raise ValueError(f'{etiqueta} no es válido.') from error
+
+    if valor < 0 or valor > maximo:
+        raise ValueError(f'{etiqueta} debe estar entre 0 y {maximo}.')
+    return valor
+
+
+def _pesos_reporte(valor):
+    monto = Decimal(str(valor)).quantize(Decimal('1'))
+    return f'${int(monto):,}'.replace(',', '.')
+
+
+def _porcentaje_reporte(valor):
+    return format(valor.normalize(), 'f').rstrip('0').rstrip('.') or '0'
+
+
+def _calcular_precio(costo_producto, transporte, empaque, otros_costos, comision, margen):
+    costos_directos = costo_producto + transporte + empaque + otros_costos
+    if not costos_directos:
+        raise ValueError('Ingresa al menos un costo para generar el reporte.')
+
+    factor_comision = Decimal('1') - (comision / Decimal('100'))
+    precio_minimo = costos_directos / factor_comision
+    precio_con_margen = precio_minimo * (Decimal('1') + (margen / Decimal('100')))
+    precio_recomendado = (precio_con_margen / Decimal('100')).to_integral_value(rounding=ROUND_CEILING) * Decimal('100')
+    comision_estimada = precio_recomendado * (comision / Decimal('100'))
+    ganancia_neta = precio_recomendado - costos_directos - comision_estimada
+    margen_real = (ganancia_neta / costos_directos) * Decimal('100')
+    return {
+        'costos_directos': costos_directos,
+        'precio_minimo': precio_minimo,
+        'precio_recomendado': precio_recomendado,
+        'comision_estimada': comision_estimada,
+        'ganancia_neta': ganancia_neta,
+        'margen_real': margen_real,
+    }
+
+
+def _nombre_prenda_calculo(datos, obligatorio=False):
+    nombre = ' '.join(datos.get('nombre_prenda', '').split())
+    if not nombre:
+        if obligatorio:
+            raise ValueError('Escribe el nombre de la prenda para guardar el cálculo.')
+        return None
+    if len(nombre) > 100:
+        raise ValueError('El nombre de la prenda no puede superar 100 caracteres.')
+    return normalizar_texto_inicial(nombre)
+
+
+@staff_member_required(login_url='login')
+def exportar_reporte_calculadora(request):
+    try:
+        costo_producto = _valor_reporte_calculadora(request.GET, 'costo_producto', 'El costo de la prenda', Decimal('10000000'))
+        transporte = _valor_reporte_calculadora(request.GET, 'costo_transporte', 'El transporte', Decimal('10000000'))
+        empaque = _valor_reporte_calculadora(request.GET, 'costo_empaque', 'El empaque', Decimal('10000000'))
+        otros_costos = _valor_reporte_calculadora(request.GET, 'otros_costos', 'Los otros costos', Decimal('10000000'))
+        comision = _valor_reporte_calculadora(request.GET, 'comision_pago', 'La comisión de pago', Decimal('30'))
+        margen = _valor_reporte_calculadora(request.GET, 'margen_ganancia', 'El margen', Decimal('1000'))
+        calculo = _calcular_precio(costo_producto, transporte, empaque, otros_costos, comision, margen)
+        nombre_prenda = _nombre_prenda_calculo(request.GET)
+    except ValueError as error:
+        return HttpResponseBadRequest(str(error))
+
+    nombre_prenda = nombre_prenda or 'Cálculo general'
+
+    from reportlab.lib import colors
+    from reportlab.lib.pagesizes import A4
+    from reportlab.pdfgen import canvas
+
+    response = HttpResponse(content_type='application/pdf')
+    response['Content-Disposition'] = 'attachment; filename="reporte-calculadora-logisflow.pdf"'
+    pdf = canvas.Canvas(response, pagesize=A4)
+    ancho, alto = A4
+    marca = colors.HexColor('#34233d')
+    acento = colors.HexColor('#b4487a')
+    texto_secundario = colors.HexColor('#665866')
+
+    pdf.setFillColor(marca)
+    pdf.rect(0, alto - 78, ancho, 78, fill=1, stroke=0)
+    pdf.setFillColor(colors.white)
+    pdf.setFont('Helvetica-Bold', 18)
+    pdf.drawString(42, alto - 42, 'LOGISFLOW')
+    pdf.setFont('Helvetica', 10)
+    pdf.drawString(42, alto - 58, f'Reporte de cálculo de precio · {nombre_prenda[:55]}')
+
+    y = alto - 116
+    pdf.setFillColor(marca)
+    pdf.setFont('Helvetica-Bold', 18)
+    pdf.drawString(42, y, f'Precio recomendado · {nombre_prenda[:55]}')
+    pdf.setFillColor(texto_secundario)
+    pdf.setFont('Helvetica', 9)
+    pdf.drawRightString(ancho - 42, y + 2, timezone.localtime().strftime('%d/%m/%Y %H:%M'))
+    y -= 34
+
+    pdf.setFillColor(acento)
+    pdf.roundRect(42, y - 46, ancho - 84, 50, 8, fill=1, stroke=0)
+    pdf.setFillColor(colors.white)
+    pdf.setFont('Helvetica-Bold', 10)
+    pdf.drawString(58, y - 16, 'PRECIO DE LISTA REDONDEADO')
+    pdf.setFont('Helvetica-Bold', 24)
+    pdf.drawRightString(ancho - 58, y - 26, _pesos_reporte(calculo['precio_recomendado']))
+    y -= 86
+
+    filas = [
+        ('Costo de compra o confección', costo_producto),
+        ('Transporte hasta ti', transporte),
+        ('Empaque', empaque),
+        ('Otros costos', otros_costos),
+        ('Costos directos', calculo['costos_directos']),
+        (f'Comisión estimada ({_porcentaje_reporte(comision)}%)', calculo['comision_estimada']),
+        ('Ganancia neta estimada', calculo['ganancia_neta']),
+        ('Precio mínimo para no perder', calculo['precio_minimo']),
+    ]
+    for indice, (etiqueta, valor) in enumerate(filas):
+        if indice in (4, 6, 7):
+            pdf.setStrokeColor(colors.HexColor('#eadde5'))
+            pdf.line(42, y + 7, ancho - 42, y + 7)
+        pdf.setFillColor(marca if indice in (4, 6, 7) else texto_secundario)
+        pdf.setFont('Helvetica-Bold' if indice in (4, 6, 7) else 'Helvetica', 10)
+        pdf.drawString(42, y - 8, etiqueta)
+        pdf.drawRightString(ancho - 42, y - 8, _pesos_reporte(valor))
+        y -= 28
+
+    y -= 8
+    pdf.setStrokeColor(colors.HexColor('#eadde5'))
+    pdf.roundRect(42, y - 54, ancho - 84, 58, 8, fill=0, stroke=1)
+    pdf.setFillColor(texto_secundario)
+    pdf.setFont('Helvetica-Bold', 10)
+    pdf.drawString(58, y - 16, 'SUPUESTOS DEL CÁLCULO')
+    pdf.setFont('Helvetica', 9)
+    pdf.drawString(58, y - 32, f'Margen objetivo: {_porcentaje_reporte(margen)}% sobre costos directos')
+    pdf.drawRightString(ancho - 58, y - 32, f"Margen real estimado: {calculo['margen_real'].quantize(Decimal('0.1'))}%")
+    pdf.drawString(58, y - 46, 'El precio se redondea hacia arriba al siguiente múltiplo de $100.')
+
+    pdf.setFillColor(texto_secundario)
+    pdf.setFont('Helvetica', 8)
+    pdf.drawString(42, 38, 'Documento de apoyo para definir precios. No reemplaza una evaluación tributaria o contable.')
+    pdf.save()
+    return response
+
+
+@staff_member_required(login_url='login')
+@require_POST
+def guardar_calculo_precio(request):
+    try:
+        costo_producto = _valor_reporte_calculadora(request.POST, 'costo_producto', 'El costo de la prenda', Decimal('10000000'))
+        transporte = _valor_reporte_calculadora(request.POST, 'costo_transporte', 'El transporte', Decimal('10000000'))
+        empaque = _valor_reporte_calculadora(request.POST, 'costo_empaque', 'El empaque', Decimal('10000000'))
+        otros_costos = _valor_reporte_calculadora(request.POST, 'otros_costos', 'Los otros costos', Decimal('10000000'))
+        comision = _valor_reporte_calculadora(request.POST, 'comision_pago', 'La comisión de pago', Decimal('30'))
+        margen = _valor_reporte_calculadora(request.POST, 'margen_ganancia', 'El margen', Decimal('1000'))
+        calculo = _calcular_precio(costo_producto, transporte, empaque, otros_costos, comision, margen)
+        nombre_prenda = _nombre_prenda_calculo(request.POST, obligatorio=True)
+    except ValueError as error:
+        messages.error(request, f'No se guardó el cálculo: {error}')
+        return redirect(f"{reverse('dashboard')}#cotizador")
+
+    RegistroCalculoPrecio.objects.create(
+        nombre_prenda=nombre_prenda,
+        costo_producto=int(costo_producto),
+        costo_transporte=int(transporte),
+        costo_empaque=int(empaque),
+        otros_costos=int(otros_costos),
+        comision_pago=comision,
+        margen_objetivo=margen,
+        costos_directos=int(calculo['costos_directos']),
+        precio_minimo=int(calculo['precio_minimo'].quantize(Decimal('1'), rounding=ROUND_CEILING)),
+        precio_recomendado=int(calculo['precio_recomendado']),
+        ganancia_neta=int(calculo['ganancia_neta'].quantize(Decimal('1'))),
+        creado_por=request.user,
+    )
+    messages.success(request, f'Cálculo guardado para {nombre_prenda}.')
+    return redirect(f"{reverse('dashboard')}#cotizador")
+
+
+@staff_member_required(login_url='login')
+def exportar_reporte_mensual_precios(request):
+    periodo = request.GET.get('periodo', '')
+    try:
+        anio, mes = (int(valor) for valor in periodo.split('-', 1))
+        if not 1 <= mes <= 12 or not 2020 <= anio <= 2100:
+            raise ValueError
+    except ValueError:
+        return HttpResponseBadRequest('Selecciona un período mensual válido.')
+
+    calculos = list(RegistroCalculoPrecio.objects.filter(
+        creado_en__year=anio, creado_en__month=mes,
+    ).order_by('creado_en'))
+    cantidad = len(calculos)
+    promedio_costos = sum(calculo.costos_directos for calculo in calculos) / cantidad if cantidad else 0
+    promedio_precio = sum(calculo.precio_recomendado for calculo in calculos) / cantidad if cantidad else 0
+    promedio_ganancia = sum(calculo.ganancia_neta for calculo in calculos) / cantidad if cantidad else 0
+    meses = ('enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre')
+
+    from reportlab.lib import colors
+    from reportlab.lib.pagesizes import A4
+    from reportlab.pdfgen import canvas
+
+    response = HttpResponse(content_type='application/pdf')
+    response['Content-Disposition'] = f'attachment; filename="reporte-precios-{anio}-{mes:02d}.pdf"'
+    pdf = canvas.Canvas(response, pagesize=A4)
+    ancho, alto = A4
+    marca = colors.HexColor('#34233d')
+    acento = colors.HexColor('#b4487a')
+    secundario = colors.HexColor('#665866')
+    pdf.setFillColor(marca)
+    pdf.rect(0, alto - 78, ancho, 78, fill=1, stroke=0)
+    pdf.setFillColor(colors.white)
+    pdf.setFont('Helvetica-Bold', 18)
+    pdf.drawString(42, alto - 42, 'LOGISFLOW')
+    pdf.setFont('Helvetica', 10)
+    pdf.drawString(42, alto - 58, f'Reporte mensual de precios · {meses[mes - 1].title()} {anio}')
+
+    y = alto - 116
+    pdf.setFillColor(marca)
+    pdf.setFont('Helvetica-Bold', 18)
+    pdf.drawString(42, y, 'Resumen de cálculos de precio')
+    y -= 30
+    indicadores = [
+        ('Cálculos guardados', str(cantidad)),
+        ('Costo directo promedio', _pesos_reporte(promedio_costos)),
+        ('Precio recomendado promedio', _pesos_reporte(promedio_precio)),
+        ('Ganancia neta estimada promedio', _pesos_reporte(promedio_ganancia)),
+    ]
+    for etiqueta, valor in indicadores:
+        pdf.setFillColor(colors.HexColor('#fff5f8'))
+        pdf.roundRect(42, y - 24, ancho - 84, 28, 5, fill=1, stroke=0)
+        pdf.setFillColor(secundario)
+        pdf.setFont('Helvetica', 10)
+        pdf.drawString(54, y - 13, etiqueta)
+        pdf.setFillColor(acento)
+        pdf.setFont('Helvetica-Bold', 10)
+        pdf.drawRightString(ancho - 54, y - 13, valor)
+        y -= 36
+
+    y -= 8
+    pdf.setFillColor(marca)
+    pdf.setFont('Helvetica-Bold', 13)
+    pdf.drawString(42, y, 'Detalle de prendas evaluadas')
+    y -= 22
+    if not calculos:
+        pdf.setFillColor(secundario)
+        pdf.setFont('Helvetica', 10)
+        pdf.drawString(42, y, 'No hay cálculos de precio guardados para este período.')
+    else:
+        for calculo in calculos:
+            if y < 78:
+                pdf.showPage()
+                y = alto - 58
+            pdf.setStrokeColor(colors.HexColor('#eadde5'))
+            pdf.line(42, y + 4, ancho - 42, y + 4)
+            pdf.setFillColor(marca)
+            pdf.setFont('Helvetica-Bold', 10)
+            pdf.drawString(42, y - 10, calculo.nombre_prenda[:58])
+            pdf.setFillColor(secundario)
+            pdf.setFont('Helvetica', 9)
+            pdf.drawString(
+                42, y - 24,
+                f"Costo: {_pesos_reporte(calculo.costos_directos)} · Margen objetivo: {_porcentaje_reporte(calculo.margen_objetivo)}%",
+            )
+            pdf.setFont('Helvetica-Bold', 10)
+            pdf.drawRightString(ancho - 42, y - 16, _pesos_reporte(calculo.precio_recomendado))
+            y -= 40
+
+    pdf.setFillColor(secundario)
+    pdf.setFont('Helvetica', 8)
+    pdf.drawString(42, 38, 'Resumen mensual de cálculos de precio guardados.')
+    pdf.save()
     return response
 
 

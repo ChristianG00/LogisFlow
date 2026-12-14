@@ -1,43 +1,37 @@
 <!DOCTYPE html>
+{% load formato_pesos %}
 <html lang="es">
 <head>
     <meta charset="UTF-8">
-    <title>{{ producto.nombre }} - LogisFlow</title>
+    <title>{{ producto.nombre|capfirst }} - LogisFlow</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css">
     <style>
-        :root { --ink: #34233d; --brand: #b4487a; }
-        body { color: var(--ink); background: radial-gradient(circle at top right, #fbe2ee 0, transparent 30rem), #fcf7fa !important; }
-        .product-nav { background: #34233d; }
-        .product-card { border: 0; border-radius: 24px; box-shadow: 0 16px 40px rgba(75,36,64,.10); }
-        .product-photo { max-height: 500px; width: 100%; object-fit: cover; border-radius: 18px; }
-        .price { color: #b4487a; }
-        .form-select:focus, .form-control:focus { border-color: #df91b4; box-shadow: 0 0 0 .2rem rgba(180,72,122,.12); }
-        .btn-primary { --bs-btn-bg: #b4487a; --bs-btn-border-color: #b4487a; --bs-btn-hover-bg: #93365f; --bs-btn-hover-border-color: #93365f; }
-        .product-size-picker { display: flex; flex-wrap: wrap; gap: .65rem; }
+        :root { --ink: #25242a; --brand: #a8386d; }
+        body { color: var(--ink); background: #f6f4f2 !important; }
+        .product-card { border: 1px solid #efdde5; border-radius: 18px; box-shadow: 0 10px 26px rgba(71,38,55,.05); }
+        .product-photo { max-height: 500px; width: 100%; object-fit: cover; border-radius: 14px; }
+        .price { color: var(--brand); letter-spacing: -.03em; }
+        .form-select:focus, .form-control:focus { border-color: #b55d87; box-shadow: 0 0 0 .2rem rgba(168,56,109,.13); }
+        .btn-primary { --bs-btn-bg: #a8386d; --bs-btn-border-color: #a8386d; --bs-btn-hover-bg: #7b234f; --bs-btn-hover-border-color: #7b234f; }
+        .product-size-picker { display: flex; flex-wrap: wrap; gap: .55rem; }
         .product-size-option { position: relative; cursor: pointer; }
         .product-size-option input { position: absolute; opacity: 0; pointer-events: none; }
-        .product-size-option span { display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 72px; min-height: 58px; padding: .45rem .65rem; border: 1px solid #d9dfe8; border-radius: 12px; color: #4e596a; background: #fff; font-weight: 800; transition: .18s ease; }
-        .product-size-option small { color: #7c7380; font-size: .65rem; font-weight: 650; }
-        .product-size-option:hover span { border-color: #d484aa; color: var(--brand); background: #fff7fb; }
-        .product-size-option input:focus-visible + span { outline: 3px solid rgba(180,72,122,.24); outline-offset: 2px; }
-        .product-size-option input:checked + span { border-color: var(--brand); color: #fff; background: var(--brand); box-shadow: 0 5px 12px rgba(180,72,122,.2); }
-        .product-size-option input:checked + span small { color: #fff0f6; }
-        .product-size-unavailable { display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 72px; min-height: 58px; padding: .45rem .65rem; border: 1px solid #eceff3; border-radius: 12px; color: #a5adbb; background: #f7f8fa; font-weight: 800; text-decoration: line-through; }
-        .product-size-unavailable small { color: #a5adbb; font-size: .65rem; font-weight: 650; text-decoration: none; }
+        .product-size-option span { display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 76px; min-height: 58px; padding: .45rem .65rem; border: 1px solid #d4d0cc; border-radius: 7px; color: #454047; background: #fff; font-weight: 800; transition: .16s ease; }
+        .product-size-option small { color: #706a70; font-size: .65rem; font-weight: 650; }
+        .product-size-option:hover span { border-color: #b55d87; color: var(--brand); background: #fcf6f8; }
+        .product-size-option input:focus-visible + span { outline: 3px solid rgba(168,56,109,.27); outline-offset: 2px; }
+        .product-size-option input:checked + span { border-color: var(--brand); color: #fff; background: var(--brand); box-shadow: none; }
+        .product-size-option input:checked + span small { color: #fff3f7; }
+        .product-size-unavailable { display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 76px; min-height: 58px; padding: .45rem .65rem; border: 1px solid #ebe8e4; border-radius: 7px; color: #a6a19d; background: #f5f3f1; font-weight: 800; text-decoration: line-through; }
+        .product-size-unavailable small { color: #a6a19d; font-size: .65rem; font-weight: 650; text-decoration: none; }
     </style>
 </head>
 <body class="bg-light">
 
-    <!-- Navegación -->
-    <nav class="navbar navbar-dark product-nav mb-4 shadow-sm py-3">
-        <div class="container">
-            <a class="navbar-brand fw-bold" href="{% url 'catalogo' %}"><i class="bi bi-box-seam me-2"></i>LogisFlow Tienda</a>
-            <div class="d-flex gap-2">{% if not user.is_staff %}<a href="{% url 'solicitar_privacidad' %}" class="btn btn-outline-light"><i class="bi bi-chat-heart me-1"></i>Soporte</a>{% endif %}<a href="{% url 'ver_carrito' %}" class="btn btn-outline-light"><i class="bi bi-cart3 me-2"></i>Mi Carrito</a></div>
-        </div>
-    </nav>
+    {% include "partials/header.html" %}
 
-    <div class="container pb-5">
+    <main class="container pb-5">
         <div class="mb-3">
             <a href="{% url 'catalogo' %}" class="text-decoration-none text-secondary"><i class="bi bi-arrow-left me-1"></i> Volver al catálogo</a>
         </div>
@@ -46,7 +40,7 @@
             <!-- FOTO DEL PRODUCTO -->
             <div class="col-md-6 text-center">
                 {% if producto.imagen %}
-                    <img src="{{ producto.imagen.url }}" alt="{{ producto.nombre }}" class="product-photo shadow-sm" onerror="this.classList.add('d-none'); this.nextElementSibling.classList.remove('d-none');">
+                    <img src="{{ producto.imagen.url }}" alt="{{ producto.nombre|capfirst }}" class="product-photo shadow-sm" onerror="this.classList.add('d-none'); this.nextElementSibling.classList.remove('d-none');">
                     <div class="bg-light rounded-3 d-none d-flex align-items-center justify-content-center" style="height: 400px;">
                         <i class="bi bi-image text-secondary" style="font-size: 5rem;"></i>
                     </div>
@@ -59,8 +53,8 @@
 
             <!-- DETALLES Y FORMULARIO -->
             <div class="col-md-6 d-flex flex-column justify-content-center mt-4 mt-md-0">
-                <h1 class="fw-bold">{{ producto.nombre }}</h1>
-                <h2 class="price fw-bold mb-4">${{ producto.precio }}</h2>
+                <h1 class="fw-bold">{{ producto.nombre|capfirst }}</h1>
+                <h2 class="price fw-bold mb-4">${{ producto.precio|pesos }}</h2>
                 
                 <hr>
 
@@ -84,8 +78,8 @@
                     </div>
 
                     <div class="mb-4">
-                        <label class="form-label fw-bold">Cantidad:</label>
-                        <input type="number" name="cantidad" value="1" min="1" class="form-control" style="max-width: 100px;">
+                        <label class="form-label fw-bold" for="cantidad-producto">Cantidad:</label>
+                        <input id="cantidad-producto" type="number" name="cantidad" value="1" min="1" class="form-control" style="max-width: 100px;">
                     </div>
 
                     <button type="submit" class="btn btn-primary btn-lg w-100 fw-bold rounded-pill">
@@ -95,7 +89,7 @@
 
             </div>
         </div>
-    </div>
+    </main>
     {% include "partials/footer.html" %}
 </body>
 </html>

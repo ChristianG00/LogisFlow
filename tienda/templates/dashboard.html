@@ -1,4 +1,5 @@
 <!DOCTYPE html>
+{% load formato_pesos %}
 <html lang="es">
 
 <head>
@@ -8,50 +9,109 @@
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css">
     <style>
-        :root { --ink: #34233d; --brand: #b4487a; --surface: #fff; }
-        body { min-height: 100vh; color: var(--ink); background: radial-gradient(circle at top right, #fbe2ee 0, transparent 34rem), #fcf7fa; }
-        .admin-nav { background: rgba(23,32,51,.97); backdrop-filter: blur(12px); }
+        :root { --ink: #27222a; --brand: #c4447b; --brand-dark: #a52f62; --surface: #fff; --line: #ece4e8; }
+        body { min-height: 100vh; color: var(--ink); background: #fbf9f8; }
+        .admin-nav { background: #2c2630; }
         .dashboard-shell { max-width: 1440px; }
-        .admin-hero { position: relative; overflow: hidden; border-radius: 22px; background: linear-gradient(120deg, #34233d, #784162); color: white; }
-        .admin-hero::after { content: ''; position: absolute; width: 240px; height: 240px; border: 42px solid rgba(123,229,194,.12); border-radius: 50%; right: -80px; top: -130px; }
+        .admin-hero { position: relative; overflow: hidden; border: 1px solid var(--line); border-left: 4px solid var(--brand); border-radius: 14px; background: #fff; color: var(--ink); }
+        .admin-hero::after { display: none; }
         .admin-hero > * { position: relative; z-index: 1; }
-        .eyebrow { color: #7be5c2; font-size: .72rem; font-weight: 800; letter-spacing: .11em; }
-        .kpi-card { border: 1px solid #e5eaf2; border-top: 4px solid; border-radius: 17px; background: rgba(255,255,255,.93); box-shadow: 0 10px 28px rgba(28,48,83,.07); transition: transform .2s ease, box-shadow .2s ease; }
-        .kpi-card:hover { transform: translateY(-4px); box-shadow: 0 16px 32px rgba(28,48,83,.12); }
+        .admin-hero .text-white-50 { color: #756773 !important; }
+        .eyebrow { color: var(--brand); font-size: .72rem; font-weight: 800; letter-spacing: .11em; }
+        .kpi-card { border: 1px solid var(--line) !important; border-top: 3px solid #df91b1 !important; border-radius: 12px; background: #fff; box-shadow: none; transition: transform .2s ease, box-shadow .2s ease; }
+        .kpi-card:hover { transform: translateY(-2px); box-shadow: 0 9px 22px rgba(83,46,64,.08); }
         .kpi-card h6 { font-size: .68rem !important; letter-spacing: .07em; }
-        .kpi-card h4 { letter-spacing: -.03em; }
+        .kpi-card h4 { color: var(--ink) !important; letter-spacing: -.03em; }
+        .dashboard-filter, .dashboard-insight { border: 1px solid var(--line); border-radius: 14px; background: #fff; }
+        .dashboard-filter { padding: 1rem 1.15rem; }
+        .dashboard-filter .form-select { min-width: 150px; }
+        .dashboard-actions { border: 1px solid var(--line); border-radius: 14px; background: #fff; padding: 1.1rem; }
+        .action-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .7rem; }
+        .dashboard-action { width: 100%; min-height: 104px; display: flex; align-items: flex-start; gap: .75rem; padding: .9rem; color: var(--ink); border: 1px solid #eee3e7; border-radius: 11px; background: #fff; text-align: left; transition: border-color .18s ease, background .18s ease, transform .18s ease; }
+        .dashboard-action:hover, .dashboard-action:focus-visible { color: var(--ink); border-color: #d785a7; background: #fff8fa; transform: translateY(-1px); outline: 0; }
+        .dashboard-action-icon { width: 34px; height: 34px; flex: 0 0 34px; display: inline-flex; align-items: center; justify-content: center; color: var(--brand); border-radius: 9px; background: #fff0f5; font-size: 1rem; }
+        .dashboard-action strong { display: block; margin-bottom: .18rem; font-size: .88rem; }
+        .dashboard-action small { display: block; color: #786773; font-size: .73rem; line-height: 1.3; }
+        .dashboard-action-count { color: var(--brand-dark); font-size: 1.12rem; font-weight: 800; }
+        .metric-cell-action { width: 100%; border: 0; color: inherit; background: #fff; font: inherit; text-align: left; cursor: pointer; transition: background .18s ease; }
+        .metric-cell-action:hover { background: #fff8fa; }
+        .metric-cell-action:focus-visible { position: relative; z-index: 1; outline: 3px solid rgba(196,68,123,.28); outline-offset: -3px; }
+        .dashboard-details { border: 1px solid var(--line); border-radius: 14px; background: #fff; overflow: hidden; }
+        .dashboard-details > summary { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 1rem 1.1rem; cursor: pointer; list-style: none; }
+        .dashboard-details > summary::-webkit-details-marker { display: none; }
+        .dashboard-details > summary:hover { background: #fffafb; }
+        .dashboard-details[open] > summary { border-bottom: 1px solid #f0e8eb; }
+        .dashboard-details .dashboard-analysis-body { padding: 1.1rem; }
+        .dashboard-insight { overflow: hidden; }
+        .dashboard-insight-header { border-bottom: 1px solid #f0e8eb; }
+        .metric-group { border: 1px solid var(--line); border-radius: 14px; background: #fff; overflow: hidden; }
+        .metric-group-header { border-bottom: 1px solid #f0e8eb; background: #fffafb; }
+        .metric-grid { display: grid; }
+        .metric-grid-four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+        .metric-grid-three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+        .metric-cell { min-width: 0; padding: 1rem; }
+        .metric-cell + .metric-cell { border-left: 1px solid #f0e8eb; }
+        .metric-label { display: block; margin-bottom: .35rem; color: #756773; font-size: .68rem; font-weight: 800; letter-spacing: .07em; text-transform: uppercase; }
+        .metric-value { display: block; color: var(--ink); font-size: clamp(1.25rem, 2.3vw, 1.7rem); font-weight: 800; letter-spacing: -.04em; line-height: 1.1; }
+        .metric-help { display: block; margin-top: .42rem; color: #81717b; font-size: .72rem; line-height: 1.35; }
+        .restock-list { display: flex; flex-wrap: wrap; gap: .45rem; }
+        .restock-item { display: inline-flex; align-items: center; gap: .35rem; padding: .35rem .55rem; border: 1px solid #f0d9e2; border-radius: 999px; color: #5f4652; background: #fff8fa; font-size: .74rem; }
+        .product-row + .product-row { border-top: 1px solid #f2eaed; }
+        .product-bar { height: 6px; overflow: hidden; border-radius: 999px; background: #f1e9ed; }
+        .product-bar > span { display: block; height: 100%; border-radius: inherit; background: #7251a7; }
+        .sales-chart { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); align-items: end; gap: .7rem; min-height: 168px; padding: .5rem 0 .1rem; border-bottom: 1px solid #ede4e8; }
+        .sales-chart-column { display: grid; grid-template-rows: 128px auto; gap: .55rem; min-width: 0; text-align: center; }
+        .sales-chart-bar-area { display: flex; align-items: end; justify-content: center; height: 128px; }
+        .sales-chart-bar { width: min(100%, 32px); min-height: 0; border-radius: 7px 7px 2px 2px; background: linear-gradient(180deg, #e58aac, #b43e70); }
+        .sales-chart-value { display: block; overflow: hidden; color: #67505d; font-size: .64rem; text-overflow: ellipsis; white-space: nowrap; }
+        .sales-chart-label { color: #82717a; font-size: .68rem; font-weight: 700; }
+        .priority-list { display: grid; gap: .55rem; }
+        .priority-item { display: flex; align-items: center; justify-content: space-between; gap: .8rem; padding: .72rem .8rem; border: 1px solid #efe4e9; border-radius: .75rem; color: inherit; background: #fff; text-decoration: none; }
+        .priority-item:hover { border-color: #d88aa9; background: #fff8fa; color: inherit; }
+        .priority-item .priority-meta { color: #77646f; font-size: .73rem; }
         .nav-tabs { border: 0; gap: .45rem; flex-wrap: wrap; }
-        .nav-tabs .nav-link { border: 1px solid #e1e6ef; border-radius: 11px; color: #66748a; background: rgba(255,255,255,.68); }
-        .nav-tabs .nav-link:hover { border-color: #e6abc5; color: var(--brand); }
-        .nav-tabs .nav-link.active { border-color: var(--brand); color: white; background: var(--brand); box-shadow: 0 7px 16px rgba(180,72,122,.18); }
-        .tab-content { border: 0 !important; border-radius: 20px !important; box-shadow: 0 14px 38px rgba(28,48,83,.08); }
+        .nav-tabs .nav-link { border: 1px solid #eadde3; border-radius: 9px; color: #725f6c; background: #fff; }
+        .nav-tabs .nav-link:hover { border-color: #df91b1; color: var(--brand); }
+        .nav-tabs .nav-link.active { border-color: var(--brand); color: white; background: var(--brand); box-shadow: none; }
+        .tab-content { border: 1px solid var(--line) !important; border-radius: 14px !important; box-shadow: none; }
         .table { --bs-table-bg: transparent; }
-        .table > :not(caption) > * > * { padding: .9rem .75rem; border-bottom-color: #edf0f4; }
-        .table thead th { color: #6c788c; font-size: .7rem; letter-spacing: .06em; text-transform: uppercase; white-space: nowrap; }
-        .table-hover tbody tr:hover > * { --bs-table-accent-bg: #fff4f8; }
-        .img-thumbnail-small { width: 50px; height: 50px; object-fit: cover; border-radius: 12px; border: 0; }
-        .calculator-card { border: 1px solid #f0e2e9; border-radius: 19px; background: #fffafd; }
+        .table > :not(caption) > * > * { padding: .9rem .75rem; border-bottom-color: #f0e8eb; }
+        .table thead th { color: #756773; font-size: .7rem; letter-spacing: .06em; text-transform: uppercase; white-space: nowrap; }
+        .table-hover tbody tr:hover > * { --bs-table-accent-bg: #fff6f9; }
+        .img-thumbnail-small { width: 50px; height: 50px; object-fit: cover; border-radius: 8px; border: 0; }
+        .calculator-card { border: 1px solid var(--line); border-radius: 14px; background: #fff; }
         .calculator-card .input-group-text { border-color: #eadde5; background: #fff3f8; color: var(--brand); }
         .calculator-card .form-control { min-height: 46px; }
-        .calc-result { color: white; background: linear-gradient(145deg, #34233d, #7e426b); border: 0; border-radius: 19px; overflow: hidden; }
-        .calc-result::before { content: ''; display: block; height: 5px; background: linear-gradient(90deg, #f4a6c4, #c58ae5); }
-        .calc-row { display: flex; justify-content: space-between; gap: 1rem; padding: .8rem 0; border-bottom: 1px solid rgba(255,255,255,.14); }
+        .calc-result { color: var(--ink); background: #fff; border: 1px solid #ecd5df; border-radius: 14px; overflow: hidden; }
+        .calc-result::before { content: ''; display: block; height: 4px; background: #d96d9b; }
+        .calc-result .text-white-50 { color: #826c79 !important; }
+        .calc-row { display: flex; justify-content: space-between; gap: 1rem; padding: .8rem 0; border-bottom: 1px solid #eedfe5; }
         .calc-row:last-of-type { border-bottom: 0; }
-        .calc-label { color: rgba(255,255,255,.7); font-size: .8rem; }
-        .price-highlight { border-radius: 16px; background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.16); }
-        .price-highlight .price-value { color: #f7bed5; font-size: clamp(2rem, 4vw, 2.8rem); letter-spacing: -.06em; }
-        .calc-mini { border: 1px solid #f0e2e9; border-radius: 13px; background: #fff; }
+        .calc-label { color: #796572; font-size: .8rem; }
+        .price-highlight { border-radius: 10px; background: #fff; border: 1px solid #ead8e0; }
+        .price-highlight .price-value { color: var(--brand-dark); font-size: clamp(2rem, 4vw, 2.8rem); letter-spacing: -.06em; }
+        .calc-mini { border: 1px solid #ead8e0; border-radius: 10px; background: #fff; }
         .calc-note { color: #786b78; font-size: .8rem; }
-        .modal-content { border-radius: 20px; overflow: hidden; }
+        .calc-report-note { color: #665866; background: #fff5f8; border: 1px solid #f0dce5; border-radius: 10px; }
+        .calc-history-card, .monthly-report-card { border: 1px solid var(--line); border-radius: 14px; background: #fff; }
+        .calculation-name { font-weight: 750; }
+        .modal-content { border-radius: 14px; overflow: hidden; }
         .form-control, .form-select { border-color: #dce3ed; min-height: 40px; }
-        .form-control:focus, .form-select:focus { border-color: #e59bbb; box-shadow: 0 0 0 .2rem rgba(180,72,122,.12); }
-        .btn-primary { --bs-btn-bg: #b4487a; --bs-btn-border-color: #b4487a; --bs-btn-hover-bg: #93365f; --bs-btn-hover-border-color: #93365f; }
+        .form-control:focus, .form-select:focus { border-color: #d7769c; box-shadow: 0 0 0 .2rem rgba(196,68,123,.12); }
+        .btn-primary { --bs-btn-bg: #c4447b; --bs-btn-border-color: #c4447b; --bs-btn-hover-bg: #a52f62; --bs-btn-hover-border-color: #a52f62; }
         .text-primary { color: var(--brand) !important; }
         .panic-button { border: 0; border-radius: 9px; background: #bb2638; box-shadow: 0 6px 16px rgba(187,38,56,.28); }
         .panic-button:hover { background: #961d2c; }
         .technical-offcanvas { width: min(100vw, 470px) !important; }
-        .technical-offcanvas .offcanvas-header { color: white; background: linear-gradient(135deg, #7f1f2c, #c7384b); }
+        .technical-offcanvas .offcanvas-header { color: white; background: #9f304f; }
         .incident-notice { color: #6d3d45; background: #fff2f4; border: 1px solid #f2c7ce; border-radius: 14px; }
+        .incident-history { border-top: 1px solid #f0e4e8; }
+        .incident-history-item { border: 1px solid #ecdde3; border-radius: 11px; background: #fff; overflow: hidden; }
+        .incident-history-item + .incident-history-item { margin-top: .65rem; }
+        .incident-history-item summary { display: flex; align-items: flex-start; justify-content: space-between; gap: .75rem; padding: .75rem; cursor: pointer; list-style: none; }
+        .incident-history-item summary::-webkit-details-marker { display: none; }
+        .incident-history-item summary:hover { background: #fff8fa; }
+        .incident-history-copy { color: #6e5c67; border-top: 1px solid #f2e8eb; white-space: pre-line; }
         .support-ticket { min-width: 150px; }
         .support-response { min-width: 270px; }
         .initial-stock-panel { border: 1px solid #dcebdd; border-radius: 15px; background: #f8fcf8; }
@@ -59,7 +119,8 @@
         .size-stock-option:has(.talla-inicial-check:checked) { border-color: #198754; box-shadow: 0 0 0 .15rem rgba(25,135,84,.1); }
         .size-stock-option .form-check-label { font-weight: 800; }
         .size-stock-option .stock-talla-inicial { min-height: 36px; }
-        @media (max-width: 767px) { .dashboard-shell { padding-left: 12px !important; padding-right: 12px !important; } .admin-hero { border-radius: 16px; } .tab-content { padding: 1rem !important; } }
+        @media (max-width: 991px) { .action-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .metric-grid-four { grid-template-columns: repeat(2, minmax(0, 1fr)); } .metric-grid-four .metric-cell:nth-child(3) { border-left: 0; border-top: 1px solid #f0e8eb; } .metric-grid-four .metric-cell:nth-child(4) { border-top: 1px solid #f0e8eb; } }
+        @media (max-width: 767px) { .dashboard-shell { padding-left: 12px !important; padding-right: 12px !important; } .admin-hero { border-radius: 16px; } .action-grid { grid-template-columns: 1fr; } .dashboard-action { min-height: auto; } .dashboard-details > summary { align-items: flex-start; } .tab-content { padding: 1rem !important; } .metric-grid-three { grid-template-columns: 1fr; } .metric-grid-three .metric-cell + .metric-cell { border-top: 1px solid #f0e8eb; border-left: 0; } .sales-chart { gap: .35rem; } .sales-chart-value { display: none; } }
     </style>
 </head>
 
@@ -68,7 +129,7 @@
     <!-- Navbar Admin -->
     <nav class="navbar navbar-dark admin-nav shadow-sm py-3">
         <div class="container-fluid px-4">
-            <a class="navbar-brand fw-bold" href="#"><i class="bi bi-shield-lock me-2"></i>Admin LogisFlow</a>
+            <a class="navbar-brand fw-bold" href="#"><i class="bi bi-box-seam me-2"></i>LOGISFLOW <span class="small fw-semibold">· Administración</span></a>
             <div class="d-flex align-items-center gap-2">
                 <button type="button" class="btn btn-danger btn-sm panic-button" data-bs-toggle="offcanvas" data-bs-target="#soporteTecnico" aria-controls="soporteTecnico"><i class="bi bi-exclamation-octagon-fill me-1"></i>Soporte técnico <span class="d-none d-lg-inline">(Contactar a desarrolladores)</span></button>
                 <a href="{% url 'catalogo' %}" class="btn btn-outline-light btn-sm me-2"><i class="bi bi-shop me-1"></i>Ver tienda</a>
@@ -81,7 +142,7 @@
         </div>
     </nav>
 
-    <div class="container dashboard-shell py-4 py-lg-5">
+    <main id="contenido-principal" class="container dashboard-shell py-4 py-lg-5">
 
         <section class="admin-hero p-4 p-lg-5 mb-4">
             <div class="d-flex flex-wrap align-items-end justify-content-between gap-3">
@@ -101,20 +162,40 @@
 
         <aside class="offcanvas offcanvas-end technical-offcanvas" tabindex="-1" id="soporteTecnico" aria-labelledby="soporteTecnicoTitulo">
             <div class="offcanvas-header"><div><p class="small fw-bold mb-1">EMERGENCIA OPERATIVA</p><h2 class="h5 mb-0" id="soporteTecnicoTitulo"><i class="bi bi-life-preserver me-2"></i>Soporte Técnico</h2></div><button type="button" class="btn-close btn-close-white" data-bs-dismiss="offcanvas" aria-label="Cerrar"></button></div>
-            <div class="offcanvas-body p-4"><p class="text-secondary">Envía un ticket al equipo de desarrollo cuando una función importante de la tienda no responda correctamente.</p><div class="incident-notice p-3 small mb-4"><i class="bi bi-shield-exclamation me-1"></i>No incluyas contraseñas, RUT, datos de tarjeta ni códigos de pago. El sistema guarda el ticket y envía una alerta por correo.</div><form method="post" action="{% url 'reportar_incidente_tecnico' %}" novalidate>{% csrf_token %}<div class="mb-3"><label class="form-label fw-semibold" for="{{ form_incidente_tecnico.asunto.id_for_label }}">Asunto</label>{{ form_incidente_tecnico.asunto }}</div><div class="mb-4"><label class="form-label fw-semibold" for="{{ form_incidente_tecnico.descripcion.id_for_label }}">Descripción del problema</label>{{ form_incidente_tecnico.descripcion }}</div><button type="submit" class="btn btn-danger w-100 fw-bold py-3"><i class="bi bi-send-fill me-1"></i>Enviar ticket de incidente</button></form><p class="small text-secondary text-center mt-3 mb-0">Recibirás en pantalla el número del ticket.</p></div>
+            <div class="offcanvas-body p-4"><p class="text-secondary">Envía un ticket al equipo de desarrollo cuando una función importante de la tienda no responda correctamente.</p><div class="incident-notice p-3 small mb-4"><i class="bi bi-shield-exclamation me-1"></i>No incluyas contraseñas, RUT, datos de tarjeta ni códigos de pago. El sistema guarda el ticket y envía una alerta por correo.</div><form method="post" action="{% url 'reportar_incidente_tecnico' %}" novalidate>{% csrf_token %}<div class="mb-3"><label class="form-label fw-semibold" for="{{ form_incidente_tecnico.asunto.id_for_label }}">Asunto</label>{{ form_incidente_tecnico.asunto }}</div><div class="mb-4"><label class="form-label fw-semibold" for="{{ form_incidente_tecnico.descripcion.id_for_label }}">Descripción del problema</label>{{ form_incidente_tecnico.descripcion }}</div><button type="submit" class="btn btn-danger w-100 fw-bold py-3"><i class="bi bi-send-fill me-1"></i>Enviar ticket de incidente</button></form><p class="small text-secondary text-center mt-3 mb-0">Recibirás en pantalla el número del ticket.</p><section class="incident-history mt-4 pt-4" aria-labelledby="historial-incidentes-titulo"><div class="d-flex align-items-center justify-content-between gap-2 mb-3"><div><p class="eyebrow mb-1">HISTORIAL</p><h3 class="h6 fw-bold mb-0" id="historial-incidentes-titulo">Tickets enviados</h3></div><i class="bi bi-clock-history text-primary fs-5"></i></div>{% for incidente in incidentes_tecnicos %}<details class="incident-history-item"><summary><span><strong class="d-block small">#{{ incidente.id }} · {{ incidente.asunto }}</strong><small class="text-secondary">{{ incidente.creado_en|date:"d/m/Y H:i" }}</small></span><span class="badge rounded-pill {% if incidente.estado == 'ENVIADO' %}text-bg-success{% else %}text-bg-warning{% endif %}">{{ incidente.get_estado_display }}</span></summary><div class="incident-history-copy small p-3"><strong class="d-block mb-1">Detalle enviado</strong>{{ incidente.descripcion }}{% if incidente.correo_enviado_en %}<span class="d-block mt-2 text-secondary">Correo enviado: {{ incidente.correo_enviado_en|date:"d/m/Y H:i" }}</span>{% endif %}</div></details>{% empty %}<p class="small text-secondary mb-0">Aún no has enviado tickets técnicos.</p>{% endfor %}</section></div>
         </aside>
 
-        <div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-3"><div><p class="eyebrow text-primary mb-1">RESUMEN GENERAL</p><h2 class="h4 fw-bold mb-0">Ventas, pagos e inventario</h2></div><p class="small text-secondary mb-0">Tarjetas de lectura rápida para la operación diaria.</p></div>
-        <section class="row g-3 mb-4" aria-label="Resumen operativo">
-            <div class="col-md-4 col-lg-2"><article class="card kpi-card shadow-sm h-100" style="border-color:#198754"><div class="card-body p-3"><h6 class="text-muted text-uppercase fw-bold mb-1">Ventas cobradas</h6><h4 class="mb-0 text-success fw-bold">${{ ingresos_totales }}</h4><small class="text-secondary">Pagos confirmados</small></div></article></div>
-            <div class="col-md-4 col-lg-2"><article class="card kpi-card shadow-sm h-100" style="border-color:#6f42c1"><div class="card-body p-3"><h6 class="text-muted text-uppercase fw-bold mb-1">Promedio por compra</h6><h4 class="mb-0 fw-bold" style="color:#6f42c1">${{ ticket_promedio }}</h4><small class="text-secondary">Monto medio por pedido</small></div></article></div>
-            <div class="col-md-4 col-lg-2"><article class="card kpi-card shadow-sm h-100" style="border-color:#0d6efd"><div class="card-body p-3"><h6 class="text-muted text-uppercase fw-bold mb-1">Pedidos confirmados</h6><h4 class="mb-0 text-primary fw-bold">{{ total_pedidos }}</h4><small class="text-secondary">Con pago aprobado</small></div></article></div>
-            <div class="col-md-4 col-lg-2"><article class="card kpi-card shadow-sm h-100" style="border-color:#fd7e14"><div class="card-body p-3"><h6 class="text-muted text-uppercase fw-bold mb-1">Pagos sin confirmar</h6><h4 class="mb-0 fw-bold" style="color:#fd7e14">{{ pagos_sin_confirmar }}</h4><small class="text-secondary">No son ventas ni pedidos</small></div></article></div>
-            <div class="col-md-4 col-lg-2"><article class="card kpi-card shadow-sm h-100" style="border-color:#0dcaf0"><div class="card-body p-3"><h6 class="text-muted text-uppercase fw-bold mb-1">Clientes registrados</h6><h4 class="mb-0 text-info fw-bold">{{ clientes_totales }}</h4><small class="text-secondary">Con compra o cuenta</small></div></article></div>
-            <div class="col-md-4 col-lg-2"><article class="card kpi-card shadow-sm h-100" style="border-color:#dc3545"><div class="card-body p-3"><h6 class="text-muted text-uppercase fw-bold mb-1">Stock en alerta</h6><h4 class="mb-0 text-danger fw-bold">{{ stock_critico }}</h4><small class="text-secondary">Tallas con 3 o menos</small></div></article></div>
+        <section class="dashboard-actions mb-4" aria-labelledby="acciones-hoy-titulo">
+            <div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-3"><div><p class="eyebrow text-primary mb-1">PRIORIDADES</p><h2 class="h5 fw-bold mb-0" id="acciones-hoy-titulo">¿Qué quieres revisar?</h2></div><p class="small text-secondary mb-0">Accesos directos a la gestión diaria</p></div>
+            <div class="action-grid">
+                <button class="dashboard-action" type="button" data-dashboard-tab="#pedidos"><span class="dashboard-action-icon"><i class="bi bi-box-seam"></i></span><span><strong><span class="dashboard-action-count">{{ estados_operativos.0.cantidad }}</span> por preparar</strong><small>Revisa compras confirmadas y actualiza su despacho.</small></span></button>
+                <button class="dashboard-action" type="button" data-dashboard-tab="#abandonos"><span class="dashboard-action-icon"><i class="bi bi-credit-card"></i></span><span><strong><span class="dashboard-action-count">{{ pagos_pendientes }}</span> pagos pendientes</strong><small>Consulta intentos de pago que aún no son ventas.</small></span></button>
+                <button class="dashboard-action" type="button" data-dashboard-tab="#inventario"><span class="dashboard-action-icon"><i class="bi bi-boxes"></i></span><span><strong><span class="dashboard-action-count">{{ tallas_stock_bajo }}</span> tallas con stock bajo</strong><small>Repón o corrige existencias desde inventario.</small></span></button>
+                <button class="dashboard-action" type="button" data-dashboard-tab="#privacidad"><span class="dashboard-action-icon"><i class="bi bi-chat-heart"></i></span><span><strong><span class="dashboard-action-count">{{ consultas_pendientes }}</span> sin respuesta</strong><small>Lee y responde los mensajes de clientes.</small></span></button>
+            </div>
         </section>
 
-        <!-- SECCIÓN 2: Pestañas de Navegación -->
+        <details class="dashboard-details mb-4">
+            <summary><span><span class="eyebrow d-block text-primary mb-1">INDICADORES Y ANÁLISIS</span><strong>Ventas, inventario y control de entrega</strong></span><span class="small text-secondary">{{ periodo_etiqueta }} <i class="bi bi-chevron-down ms-2"></i></span></summary>
+            <div class="dashboard-analysis-body">
+        <div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-3"><div><h2 class="h5 fw-bold mb-0">Resumen operativo</h2></div><p class="small text-secondary mb-0">Resultados para: <strong>{{ periodo_etiqueta }}</strong></p></div>
+        <form method="get" class="dashboard-filter mb-4" aria-label="Filtrar indicadores del panel"><input type="hidden" name="filtrar" value="1">
+            <div class="d-flex flex-wrap align-items-end gap-2"><div><label class="form-label small fw-semibold mb-1" for="filtro-periodo">Período</label><select id="filtro-periodo" name="periodo" class="form-select form-select-sm"><option value="todo" {% if filtro_periodo == 'todo' %}selected{% endif %}>Historial completo</option><option value="7d" {% if filtro_periodo == '7d' %}selected{% endif %}>Últimos 7 días</option><option value="30d" {% if filtro_periodo == '30d' %}selected{% endif %}>Últimos 30 días</option><option value="mes" {% if filtro_periodo == 'mes' %}selected{% endif %}>Mes en curso</option></select></div><div><label class="form-label small fw-semibold mb-1" for="filtro-estado">Estado</label><select id="filtro-estado" name="estado" class="form-select form-select-sm"><option value="">Todos los estados</option>{% for codigo, etiqueta in estados %}<option value="{{ codigo }}" {% if filtro_estado == codigo %}selected{% endif %}>{{ etiqueta }}</option>{% endfor %}</select></div><div><label class="form-label small fw-semibold mb-1" for="filtro-entrega">Entrega</label><select id="filtro-entrega" name="entrega" class="form-select form-select-sm"><option value="">Todas las modalidades</option><option value="Retiro" {% if filtro_entrega == 'Retiro' %}selected{% endif %}>Retiro</option><option value="Metro" {% if filtro_entrega == 'Metro' %}selected{% endif %}>Metro</option><option value="Delivery" {% if filtro_entrega == 'Delivery' %}selected{% endif %}>Courier</option></select></div><button type="submit" class="btn btn-primary btn-sm px-3"><i class="bi bi-funnel me-1"></i>Aplicar</button><a href="{% url 'dashboard' %}" class="btn btn-light border btn-sm px-3">Limpiar</a></div>
+        </form>
+        <section class="row g-3 mb-4" aria-label="Indicadores operativos filtrados">
+            <div class="col-12"><article class="metric-group"><header class="metric-group-header p-3 d-flex flex-wrap align-items-center justify-content-between gap-2"><div><p class="eyebrow mb-1">COBROS CONFIRMADOS</p><h3 class="h6 fw-bold mb-0">Desglose de pagos recibidos</h3></div><span class="small text-secondary"><i class="bi bi-info-circle me-1"></i>Ventas de prendas + despacho cobrado = total recibido</span></header><div class="metric-grid metric-grid-four"><button class="metric-cell metric-cell-action" type="button" data-dashboard-tab="#pedidos" aria-label="Ver pedidos confirmados"><span class="metric-label">Ventas de prendas</span><strong class="metric-value text-success">{{ ventas_productos }}</strong><span class="metric-help">{{ unidades_vendidas }} unidades vendidas, sin flete.</span></button><button class="metric-cell metric-cell-action" type="button" data-dashboard-tab="#pedidos" aria-label="Ver pedidos con despacho cobrado"><span class="metric-label">Despacho cobrado</span><strong class="metric-value">{{ despachos_cobrados }}</strong><span class="metric-help">Solo entregas pagadas dentro de la tienda.</span></button><button class="metric-cell metric-cell-action" type="button" data-dashboard-tab="#pedidos" aria-label="Ver el total recibido"><span class="metric-label">Total recibido</span><strong class="metric-value text-primary">{{ total_pagado }}</strong><span class="metric-help">Suma de prendas y despacho cobrado.</span></button><button class="metric-cell metric-cell-action" type="button" data-dashboard-tab="#pedidos" aria-label="Ver pedidos para revisar el promedio"><span class="metric-label">Promedio por pedido</span><strong class="metric-value" style="color:#6f42c1">{{ ticket_promedio }}</strong><span class="metric-help">Total recibido dividido por {{ total_pedidos }} pedido{{ total_pedidos|pluralize:"s" }}.</span></button></div></article></div>
+            <div class="col-lg-6"><article class="metric-group h-100"><header class="metric-group-header p-3"><p class="eyebrow mb-1">OPERACIÓN DE LA TIENDA</p><h3 class="h6 fw-bold mb-0">Tareas que requieren seguimiento</h3></header><div class="metric-grid metric-grid-four"><button class="metric-cell metric-cell-action" type="button" data-dashboard-tab="#pedidos" aria-label="Ver pedidos por preparar"><span class="metric-label">Por preparar</span><strong class="metric-value" style="color:#a36d00">{{ estados_operativos.0.cantidad }}</strong><span class="metric-help">Compras listas para preparar.</span></button><button class="metric-cell metric-cell-action" type="button" data-dashboard-tab="#pedidos" aria-label="Ver pedidos en entrega"><span class="metric-label">En entrega</span><strong class="metric-value" style="color:#2477a7">{{ estados_operativos.1.cantidad }}</strong><span class="metric-help">Courier o coordinación activa.</span></button><button class="metric-cell metric-cell-action" type="button" data-dashboard-tab="#abandonos" aria-label="Ver pagos pendientes"><span class="metric-label">Pagos pendientes</span><strong class="metric-value" style="color:#8d315b">{{ pagos_pendientes }}</strong><span class="metric-help">Intentos que aún no son venta.</span></button><button class="metric-cell metric-cell-action" type="button" data-dashboard-tab="#privacidad" aria-label="Ver consultas sin respuesta"><span class="metric-label">Sin respuesta</span><strong class="metric-value text-danger">{{ consultas_pendientes }}</strong><span class="metric-help">Mensajes de clientes por responder.</span></button></div></article></div>
+            <div class="col-lg-6"><article class="metric-group h-100"><header class="metric-group-header p-3 d-flex flex-wrap align-items-center justify-content-between gap-2"><div><p class="eyebrow mb-1">INVENTARIO</p><h3 class="h6 fw-bold mb-0">Stock disponible y reposición</h3></div><span class="small text-secondary">{{ stock_reservado }} unidad{{ stock_reservado|pluralize:"es" }} reservada{{ stock_reservado|pluralize:"s" }} temporalmente</span></header><div class="metric-grid metric-grid-four"><button class="metric-cell metric-cell-action" type="button" data-dashboard-tab="#inventario" aria-label="Abrir inventario"><span class="metric-label">Productos disponibles</span><strong class="metric-value" style="color:#287250">{{ productos_disponibles }}</strong><span class="metric-help">Con al menos una talla a la venta.</span></button><button class="metric-cell metric-cell-action" type="button" data-dashboard-tab="#inventario" aria-label="Abrir inventario"><span class="metric-label">Unidades disponibles</span><strong class="metric-value" style="color:#287250">{{ stock_disponible }}</strong><span class="metric-help">No incluye reservas temporales.</span></button><button class="metric-cell metric-cell-action" type="button" data-dashboard-tab="#inventario" aria-label="Revisar tallas con stock bajo"><span class="metric-label">Stock bajo</span><strong class="metric-value" style="color:#a36d00">{{ tallas_stock_bajo }}</strong><span class="metric-help">Tallas con 1 a 3 unidades.</span></button><button class="metric-cell metric-cell-action" type="button" data-dashboard-tab="#inventario" aria-label="Revisar tallas sin stock"><span class="metric-label">Sin stock</span><strong class="metric-value text-danger">{{ tallas_agotadas }}</strong><span class="metric-help">Tallas que ya no se pueden vender.</span></button></div><div class="border-top p-3"><span class="metric-label mb-2">TALLAS PARA REPONER</span><div class="restock-list">{% for variante in variantes_reponer %}<span class="restock-item"><strong>{{ variante.producto.nombre|capfirst }}</strong><span>T{{ variante.talla }} · {{ variante.stock_disponible }} un.</span></span>{% empty %}<span class="small text-secondary">No hay tallas con stock bajo o agotado.</span>{% endfor %}</div></div></article></div>
+        </section>
+        <section class="row g-3 mb-4" aria-label="Evolución y prioridades de operación">
+            <div class="col-lg-6"><article class="dashboard-insight h-100"><header class="dashboard-insight-header p-3 d-flex flex-wrap align-items-center justify-content-between gap-2"><div><p class="eyebrow mb-1">EVOLUCIÓN DE VENTAS</p><h3 class="h6 fw-bold mb-0">Pagos confirmados por día</h3></div><span class="small text-secondary">Últimos 7 días</span></header><div class="p-3"><div class="sales-chart" role="img" aria-label="Evolución diaria de pagos confirmados durante los últimos siete días">{% for dia in ventas_diarias %}<div class="sales-chart-column" title="{{ dia.etiqueta }}: {{ dia.total_formateado }}"><div class="sales-chart-bar-area"><span class="sales-chart-bar" style="height:{{ dia.alto }}%"></span></div><div><span class="sales-chart-value">{{ dia.total_formateado }}</span><span class="sales-chart-label">{{ dia.etiqueta }}</span></div></div>{% endfor %}</div><p class="small text-secondary mb-0 mt-3">Incluye productos y despacho cobrado dentro de la tienda. Los fletes por pagar al courier no se suman.</p></div></article></div>
+            <div class="col-lg-3"><article class="dashboard-insight h-100"><header class="dashboard-insight-header p-3 d-flex align-items-center justify-content-between"><div><p class="eyebrow mb-1">PLAZOS Y ENTREGA</p><h3 class="h6 fw-bold mb-0">Control de despacho</h3></div><i class="bi bi-calendar2-check fs-4 text-primary"></i></header><div class="p-3"><div class="priority-list"><div class="priority-item"><div><strong class="small d-block">En plazo</strong><span class="priority-meta">Metro o courier dentro de la fecha</span></div><strong class="text-success">{{ control_plazos.en_plazo }}</strong></div><div class="priority-item"><div><strong class="small d-block">Vence hoy</strong><span class="priority-meta">Conviene coordinar antes de finalizar el día</span></div><strong style="color:#a36d00">{{ control_plazos.vence_hoy }}</strong></div><div class="priority-item"><div><strong class="small d-block">Requiere revisión</strong><span class="priority-meta">La fecha comprometida debe revisarse</span></div><strong class="text-danger">{{ control_plazos.revisar }}</strong></div></div><div class="border-top mt-3 pt-3">{% for entrega in tipos_entrega_resumen %}<div class="d-flex justify-content-between small py-1"><span><i class="bi {{ entrega.icono }} me-1 text-primary"></i>{{ entrega.nombre }}</span><strong>{{ entrega.cantidad }}</strong></div>{% endfor %}</div><p class="small text-secondary mt-2 mb-0">El retiro se coordina manualmente y no usa fecha automática.</p></div></article></div>
+            <div class="col-lg-3"><article class="dashboard-insight h-100"><header class="dashboard-insight-header p-3"><p class="eyebrow mb-1">CATÁLOGO</p><h3 class="h6 fw-bold mb-0">Prendas más vendidas</h3></header><div class="p-3">{% for prenda in prendas_destacadas %}<div class="product-row py-2"><div class="d-flex justify-content-between gap-2 small"><strong class="text-truncate">{{ prenda.nombre|capfirst }}</strong><span>{{ prenda.unidades }} un.</span></div><div class="product-bar mt-2"><span style="width:{{ prenda.porcentaje }}%"></span></div></div>{% empty %}<p class="small text-secondary mb-0">Aún no hay prendas vendidas para este filtro.</p>{% endfor %}</div></article></div>
+        </section>
+            </div>
+        </details>
+
+        <!-- Áreas de gestión -->
         <ul class="nav nav-tabs fw-bold mb-3" id="adminTabs" role="tablist">
             <li class="nav-item" role="presentation">
                 <button class="nav-link active" id="pedidos-tab" data-bs-toggle="tab" data-bs-target="#pedidos"
@@ -145,18 +226,15 @@
 
             <!-- PESTAÑA 1: PEDIDOS REALES -->
             <div class="tab-pane fade show active" id="pedidos" role="tabpanel">
-                <div class="d-flex justify-content-between align-items-center mb-4">
-                    <div><h4 class="mb-1">Pedidos y plazos de entrega</h4><p class="small text-secondary mb-0">Actualiza el estado y revisa la fecha máxima en la columna Plazo.</p></div>
-                    <a href="{% url 'exportar_excel' %}" class="btn btn-outline-success fw-bold">
-                        <i class="bi bi-file-earmark-excel-fill me-2"></i>Descargar Excel
-                    </a>
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+                    <div><h4 class="mb-1">Pedidos y plazos de entrega</h4><p class="small text-secondary mb-0">Actualiza el estado y revisa la fecha máxima en la columna Plazo. Se muestran los pedidos del filtro superior.</p></div>
+                    <form method="get" action="{% url 'exportar_excel' %}"><input type="hidden" name="filtrar" value="1"><input type="hidden" name="periodo" value="{{ filtro_periodo }}"><input type="hidden" name="estado" value="{{ filtro_estado }}"><input type="hidden" name="entrega" value="{{ filtro_entrega }}"><button type="submit" class="btn btn-outline-success fw-bold"><i class="bi bi-file-earmark-excel-fill me-2"></i>Descargar CSV</button></form>
                 </div>
                 <div class="table-responsive">
                     <table class="table table-hover align-middle">
                         <thead class="table-light">
                             <tr>
-                                <th>N° Orden</th>
-                                <th>Código seguimiento</th>
+                                <th>Pedido</th>
                                 <th>Fecha</th>
                                 <th>Cliente</th>
                                 <th>Tipo Entrega</th>
@@ -168,11 +246,10 @@
                         <tbody>
                             {% for pedido in pedidos %}
                             <tr>
-                                <td class="fw-bold text-primary">#{{ pedido.id }}</td>
-                                <td><code class="text-dark">{{ pedido.codigo_seguimiento }}</code></td>
+                                <td><code class="text-dark">{{ pedido.codigo_seguimiento }}</code>{% if pedido.pago %}<small class="d-block text-muted mt-1">Documentos v{{ pedido.pago.version_terminos }}<br>{{ pedido.pago.documentos_aceptados_en|date:"d/m/Y H:i" }}</small>{% endif %}</td>
                                 <td>{{ pedido.fecha }}</td>
                                 <td>
-                                    <span class="fw-bold">{{ pedido.cliente.nombre }}</span><br>
+                                    <span class="fw-bold">{{ pedido.cliente.nombre|capfirst }}</span><br>
                                     <small class="text-muted d-block mb-1">{{ pedido.cliente.rut }}</small>
                                     <a href="https://wa.me/{{ pedido.cliente.telefono_whatsapp }}"
                                         target="_blank" class="btn btn-sm btn-outline-success py-0"
@@ -180,12 +257,13 @@
                                         <i class="bi bi-whatsapp me-1"></i> Notificar
                                     </a>
                                 </td>
-                                <td><strong>{{ pedido.get_tipo_entrega_display }}</strong><br><small class="text-muted">{% if pedido.tipo_entrega == 'Delivery' and not pedido.costo_despacho %}Flete Starken por pagar{% else %}${{ pedido.costo_despacho }}{% endif %} · {{ pedido.plazo_entrega }}</small></td>
+                                <td><strong>{{ pedido.get_tipo_entrega_display }}</strong><br><small class="text-muted">{% if pedido.tipo_entrega == 'Delivery' and pedido.cotizacion_courier_simulada %}Flete estimado ${{ pedido.costo_courier_estimado|pesos }} por pagar{% elif pedido.tipo_entrega == 'Delivery' and not pedido.costo_despacho %}Flete Starken por pagar{% else %}${{ pedido.costo_despacho|pesos }}{% endif %} · {{ pedido.plazo_entrega }}</small>{% if pedido.codigo_courier %}<small class="d-block mt-1 text-primary">Código courier: {{ pedido.codigo_courier }}</small>{% endif %}</td>
                                 <td>
                                     <span class="badge text-bg-{{ pedido.sla_clase }}">{{ pedido.sla_etiqueta }}</span>
                                     {% if pedido.sla_limite %}<small class="d-block text-muted mt-1">Máx. {{ pedido.sla_limite|date:"d/m/Y" }}</small>{% endif %}
                                 </td>
                                 <td>
+                                    {% if pedido.estado == 'Pendiente' %}<span class="badge bg-secondary">Pendiente de preparación</span>{% endif %}
                                     {% if pedido.estado == 'Preparando' %}<span
                                         class="badge bg-warning text-dark">Preparando</span>{% endif %}
                                     {% if pedido.estado == 'En Ruta' %}<span class="badge bg-info text-dark">En
@@ -203,9 +281,7 @@
                                         <input type="hidden" name="pedido_id" value="{{ pedido.id }}">
                                         <select name="estado" class="form-select form-select-sm">
                                             {% for clave, valor in estados %}
-                                            {% if clave != 'Pendiente' %}
                                             <option value="{{ clave }}" {% if pedido.estado == clave %}selected{% endif %}>{{ valor }}</option>
-                                            {% endif %}
                                             {% endfor %}
                                         </select>
                                         <button type="submit" class="btn btn-sm btn-primary">Guardar</button>
@@ -215,7 +291,7 @@
                             </tr>
                             {% empty %}
                             <tr>
-                                <td colspan="8" class="text-center text-muted py-4">No hay pedidos registrados aún.</td>
+                                <td colspan="7" class="text-center text-muted py-4">No hay pedidos registrados aún.</td>
                             </tr>
                             {% endfor %}
                         </tbody>
@@ -232,7 +308,6 @@
                     <table class="table table-hover align-middle">
                         <thead class="table-light">
                             <tr>
-                                <th>N° Intento</th>
                                 <th>Fecha del Intento</th>
                                 <th>Cliente (Posible Contacto)</th>
                                 <th>Estado Actual</th>
@@ -241,10 +316,9 @@
                         <tbody>
                             {% for ab in abandonados %}
                             <tr>
-                                <td class="fw-bold text-secondary">#{{ ab.id }}</td>
                                 <td>{{ ab.creado_en }}</td>
                                 <td>
-                                    <strong>{{ ab.nombre }}</strong><br>
+                                    <strong>{{ ab.nombre|capfirst }}</strong><br>
                                     <a href="https://wa.me/{{ ab.telefono_whatsapp }}" target="_blank"
                                         class="text-success text-decoration-none small"><i class="bi bi-whatsapp"></i>
                                         {{ ab.telefono }}</a>
@@ -253,7 +327,7 @@
                             </tr>
                             {% empty %}
                             <tr>
-                                <td colspan="4" class="text-center text-muted py-4">No hay intentos de pago pendientes.</td>
+                                <td colspan="3" class="text-center text-muted py-4">No hay intentos de pago pendientes.</td>
                             </tr>
                             {% endfor %}
                         </tbody>
@@ -286,7 +360,7 @@
                             <tr>
                                 <td>
                                     {% if prod.imagen %}
-                                    <img src="{{ prod.imagen.url }}" class="img-thumbnail-small"
+                                    <img src="{{ prod.imagen.url }}" alt="{{ prod.nombre|capfirst }}" class="img-thumbnail-small"
                                         style="width: 50px; height: 50px; object-fit: cover;">
                                     {% else %}
                                     <div class="bg-light d-flex align-items-center justify-content-center text-muted"
@@ -294,9 +368,9 @@
                                     {% endif %}
                                 </td>
                                 <td>
-                                    <span class="fw-bold">{{ prod.nombre }}</span>
+                                    <span class="fw-bold">{{ prod.nombre|capfirst }}</span>
                                 </td>
-                                <td>${{ prod.precio }}</td>
+                                <td>${{ prod.precio|pesos }}</td>
                                 <td>
                                     <div class="d-flex flex-wrap gap-1 mb-2">
                                         {% for variante in prod.variantes.all %}
@@ -310,13 +384,13 @@
                                     </div>
                                     <button class="btn btn-sm btn-outline-success" data-bs-toggle="modal"
                                         data-bs-target="#modalTalla"
-                                        onclick="prepararModalTalla('{{ prod.id }}', '{{ prod.nombre|escapejs }}')">
+                                        onclick="prepararModalTalla('{{ prod.id }}', '{{ prod.nombre|capfirst|escapejs }}')">
                                         <i class="bi bi-plus-circle me-1"></i>Gestionar Stock
                                     </button>
                                 </td>
                                 <td class="text-end">
                                     <button class="btn btn-sm btn-outline-primary me-1"
-                                        onclick="editarProducto('{{ prod.id }}', '{{ prod.nombre|escapejs }}', '{{ prod.precio }}', '{{ prod.categoria }}', '{{ prod.color_base }}', '{{ prod.estilo }}', '{{ prod.temporada }}')"
+                                        onclick="editarProducto('{{ prod.id }}', '{{ prod.nombre|capfirst|escapejs }}', '{{ prod.precio }}', '{{ prod.categoria }}', '{{ prod.color_base }}', '{{ prod.estilo }}', '{{ prod.temporada }}')"
                                         data-bs-toggle="modal" data-bs-target="#modalProducto">
                                         <i class="bi bi-pencil-fill"></i>
                                     </button>
@@ -346,30 +420,39 @@
                         <form id="formCalculadora" class="calculator-card p-4" onsubmit="return false;">
                             <div class="d-flex align-items-center gap-2 mb-4"><span class="rounded-circle d-inline-flex align-items-center justify-content-center text-white" style="width:34px;height:34px;background:#b4487a;"><i class="bi bi-receipt"></i></span><div><h5 class="mb-0 fw-bold">Costos de la prenda</h5><small class="text-secondary">Completa solo los montos que apliquen.</small></div></div>
                             <div class="row g-3">
-                                <div class="col-12"><label class="form-label fw-bold">Costo de compra o confección</label><div class="input-group"><span class="input-group-text">$</span><input type="number" class="form-control" id="costo_producto" min="0" step="1" inputmode="numeric" placeholder="Ej: 12000" oninput="calcularPrecioVenta()"></div></div>
-                                <div class="col-md-6"><label class="form-label fw-bold">Transporte hasta ti</label><div class="input-group"><span class="input-group-text">$</span><input type="number" class="form-control" id="costo_transporte" value="0" min="0" step="1" inputmode="numeric" oninput="calcularPrecioVenta()"></div></div>
-                                <div class="col-md-6"><label class="form-label fw-bold">Empaque</label><div class="input-group"><span class="input-group-text">$</span><input type="number" class="form-control" id="costo_empaque" value="0" min="0" step="1" inputmode="numeric" oninput="calcularPrecioVenta()"></div></div>
-                                <div class="col-md-6"><label class="form-label fw-bold">Otros costos</label><div class="input-group"><span class="input-group-text">$</span><input type="number" class="form-control" id="otros_costos" value="0" min="0" step="1" inputmode="numeric" oninput="calcularPrecioVenta()"></div></div>
-                                <div class="col-md-6"><label class="form-label fw-bold">Comisión de pago</label><div class="input-group"><input type="number" class="form-control" id="comision_pago" value="0" min="0" max="99" step="0.1" inputmode="decimal" oninput="calcularPrecioVenta()"><span class="input-group-text">%</span></div><small class="calc-note">Ej.: comisión del medio de pago.</small></div>
-                                <div class="col-12"><label class="form-label fw-bold text-primary"><i class="bi bi-graph-up-arrow me-2"></i>Margen que quieres ganar</label><div class="input-group"><input type="number" class="form-control" id="margen_ganancia" value="40" min="0" max="1000" step="1" inputmode="numeric" oninput="calcularPrecioVenta()"><span class="input-group-text">% sobre tus costos</span></div></div>
+                                <div class="col-12"><label class="form-label fw-bold" for="nombre_prenda_calculadora">Nombre de la prenda</label><input id="nombre_prenda_calculadora" type="text" class="form-control" maxlength="100" placeholder="Ej.: Blusa satinada manga larga" oninput="calcularPrecioVenta()"><small class="calc-note">Puedes calcular el precio antes de crear la prenda en inventario.</small></div>
+                                <div class="col-12"><label class="form-label fw-bold" for="costo_producto">Costo de compra o confección</label><div class="input-group"><span class="input-group-text">$</span><input type="number" class="form-control" id="costo_producto" min="0" step="1" inputmode="numeric" placeholder="Ej: 12000" oninput="calcularPrecioVenta()"></div></div>
+                                <div class="col-md-6"><label class="form-label fw-bold" for="costo_transporte">Transporte hasta ti</label><div class="input-group"><span class="input-group-text">$</span><input type="number" class="form-control" id="costo_transporte" value="0" min="0" step="1" inputmode="numeric" oninput="calcularPrecioVenta()"></div></div>
+                                <div class="col-md-6"><label class="form-label fw-bold" for="costo_empaque">Empaque</label><div class="input-group"><span class="input-group-text">$</span><input type="number" class="form-control" id="costo_empaque" value="0" min="0" step="1" inputmode="numeric" oninput="calcularPrecioVenta()"></div></div>
+                                <div class="col-md-6"><label class="form-label fw-bold" for="otros_costos">Otros costos</label><div class="input-group"><span class="input-group-text">$</span><input type="number" class="form-control" id="otros_costos" value="0" min="0" step="1" inputmode="numeric" oninput="calcularPrecioVenta()"></div></div>
+                                <div class="col-md-6"><label class="form-label fw-bold" for="comision_pago">Comisión de pago</label><div class="input-group"><input type="number" class="form-control" id="comision_pago" value="0" min="0" max="30" step="0.1" inputmode="decimal" oninput="calcularPrecioVenta()"><span class="input-group-text">%</span></div><small class="calc-note">Ingresa la comisión que aplique al cobro.</small></div>
+                                <div class="col-12"><label class="form-label fw-bold text-primary" for="margen_ganancia"><i class="bi bi-graph-up-arrow me-2"></i>Margen que quieres ganar</label><div class="input-group"><input type="number" class="form-control" id="margen_ganancia" value="40" min="0" max="1000" step="1" inputmode="numeric" oninput="calcularPrecioVenta()"><span class="input-group-text">% sobre tus costos</span></div></div>
                             </div>
                             <div class="d-flex flex-wrap gap-2 mt-4"><button type="button" class="btn btn-outline-secondary rounded-pill px-3" onclick="resetearCalculadora()"><i class="bi bi-arrow-counterclockwise me-1"></i>Restablecer</button><span class="calc-note align-self-center">El precio se redondea hacia arriba a los $100.</span></div>
                         </form>
+                        <form id="guardarCalculoForm" method="post" action="{% url 'guardar_calculo_precio' %}" class="calc-history-card p-4 mt-4">
+                            {% csrf_token %}
+                            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3"><div><h5 class="h6 fw-bold mb-1">Guardar en historial</h5><p class="small text-secondary mb-0">Conserva este cálculo como referencia antes de publicar la prenda.</p></div><i class="bi bi-bookmark-heart text-primary fs-4"></i></div>
+                            <div class="d-grid"><button id="guardarCalculoButton" type="submit" class="btn btn-primary" disabled><i class="bi bi-bookmark-check me-1"></i>Guardar cálculo de precio</button></div>
+                            <input type="hidden" name="nombre_prenda"><input type="hidden" name="costo_producto"><input type="hidden" name="costo_transporte"><input type="hidden" name="costo_empaque"><input type="hidden" name="otros_costos"><input type="hidden" name="comision_pago"><input type="hidden" name="margen_ganancia">
+                        </form>
                     </div>
-                    <div class="col-lg-5"><section class="calc-result shadow-sm h-100"><div class="p-4 p-lg-5"><div class="d-flex justify-content-between align-items-start gap-3 mb-4"><div><p class="eyebrow text-white-50 mb-1">RESULTADO</p><h5 class="fw-bold mb-0">Precio recomendado</h5></div><i class="bi bi-stars fs-3" style="color:#f7bed5;"></i></div><div class="price-highlight text-center p-3 mb-4"><span class="d-block small text-white-50">PRECIO DE LISTA REDONDEADO</span><strong class="price-value" id="res_precioventa">—</strong><small class="d-block text-white-50 mt-1" id="resumen_precio">Ingresa el costo de la prenda para calcular.</small></div><div class="calc-row"><span class="calc-label">Costos directos</span><strong id="res_costototal">$0</strong></div><div class="calc-row"><span class="calc-label">Comisión estimada</span><strong id="res_comision">$0</strong></div><div class="calc-row"><span class="calc-label">Ganancia neta estimada</span><strong id="res_ganancia">$0</strong></div><div class="calc-row"><span class="calc-label">Margen real sobre costo</span><strong id="res_margen_real">0%</strong></div><div class="calc-mini mt-4 p-3 text-dark"><span class="d-block text-secondary small fw-bold">PRECIO MÍNIMO PARA NO PERDER</span><strong class="fs-5" id="res_precio_minimo">$0</strong><span class="d-block calc-note mt-1">Cubre costos y comisión, sin ganancia.</span></div></div></section></div>
+                    <div class="col-lg-5"><section class="calc-result shadow-sm h-100"><div class="p-4 p-lg-5"><div class="d-flex justify-content-between align-items-start gap-3 mb-4"><div><p class="eyebrow mb-1">RESULTADO</p><h5 class="fw-bold mb-0">Precio recomendado</h5></div><i class="bi bi-receipt-cutoff fs-3 text-primary"></i></div><div class="price-highlight text-center p-3 mb-4"><span class="d-block small text-secondary">PRECIO DE LISTA REDONDEADO</span><strong class="price-value" id="res_precioventa">—</strong><small class="d-block text-secondary mt-1" id="resumen_precio">Ingresa el costo de la prenda para calcular.</small></div><div class="calc-row"><span class="calc-label">Costos directos</span><strong id="res_costototal">$0</strong></div><div class="calc-row"><span class="calc-label">Comisión estimada</span><strong id="res_comision">$0</strong></div><div class="calc-row"><span class="calc-label">Ganancia neta estimada</span><strong id="res_ganancia">$0</strong></div><div class="calc-row"><span class="calc-label">Margen real sobre costo</span><strong id="res_margen_real">0%</strong></div><div class="calc-mini mt-4 p-3 text-dark"><span class="d-block text-secondary small fw-bold">PRECIO MÍNIMO PARA NO PERDER</span><strong class="fs-5" id="res_precio_minimo">$0</strong><span class="d-block calc-note mt-1">Cubre costos y comisión, sin ganancia.</span></div><div class="calc-report-note p-3 mt-3 small"><i class="bi bi-file-earmark-pdf me-1 text-primary"></i>El reporte incluye los valores ingresados y el resultado del cálculo.</div><a id="descargarReporteCalculadora" data-base-url="{% url 'exportar_reporte_calculadora' %}" class="btn btn-outline-primary w-100 mt-3 disabled" aria-disabled="true"><i class="bi bi-download me-1"></i>Descargar reporte PDF</a></div></section></div>
                 </div>
+                <div class="row g-4 mt-1"><div class="col-lg-8"><section class="calc-history-card h-100 overflow-hidden"><div class="p-4 border-bottom d-flex flex-wrap align-items-center justify-content-between gap-2"><div><p class="eyebrow mb-1">HISTORIAL DE PRECIOS</p><h5 class="mb-0">Cálculos guardados</h5></div><span class="small text-secondary">Últimos 12 registros</span></div><div class="table-responsive"><table class="table table-hover align-middle mb-0"><thead class="table-light"><tr><th>Fecha</th><th>Prenda</th><th>Precio recomendado</th><th>Ganancia estimada</th></tr></thead><tbody>{% for calculo in calculos_precio %}<tr><td class="small text-secondary">{{ calculo.creado_en|date:"d/m/Y H:i" }}</td><td class="calculation-name">{{ calculo.nombre_prenda|capfirst }}</td><td class="fw-bold text-primary">${{ calculo.precio_recomendado|pesos }}</td><td>${{ calculo.ganancia_neta|pesos }}</td></tr>{% empty %}<tr><td colspan="4" class="text-center text-secondary py-4">Aún no hay cálculos guardados.</td></tr>{% endfor %}</tbody></table></div></section></div><div class="col-lg-4"><section class="monthly-report-card h-100 p-4"><p class="eyebrow mb-1">REPORTE MENSUAL</p><h5 class="mb-2">Cálculos de precio</h5><p class="small text-secondary">Resume las prendas evaluadas, sus costos y precios recomendados.</p><form method="get" action="{% url 'exportar_reporte_mensual_precios' %}" class="mt-3"><label class="form-label small fw-semibold" for="periodo_reporte">Período</label><div class="input-group"><input id="periodo_reporte" type="month" name="periodo" class="form-control" value="{{ periodo_actual }}" required><button class="btn btn-outline-primary" type="submit" title="Descargar reporte mensual de precios"><i class="bi bi-file-earmark-pdf"></i></button></div></form></section></div></div>
             </div>
 
             <div class="tab-pane fade" id="privacidad" role="tabpanel">
                 <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-4">
-                    <div><p class="eyebrow mb-1">ATENCIÓN AL CLIENTE</p><h4 class="mb-1">Consultas pendientes</h4><p class="small text-secondary mb-0">Responde desde aquí. La clienta recibe un correo y también puede consultar su respuesta con su código.</p></div>
+                    <div><p class="eyebrow mb-1">ATENCIÓN AL CLIENTE</p><h4 class="mb-1">Consultas sin respuesta</h4><p class="small text-secondary mb-0">Cada registro queda aquí hasta que exista una respuesta escrita para la clienta.</p></div>
                     <a href="{% url 'politica_privacidad' %}" target="_blank" class="btn btn-outline-primary btn-sm rounded-pill">Ver política pública</a>
                 </div>
                 <div class="alert alert-light border small d-flex gap-2 align-items-start mb-4"><i class="bi bi-info-circle text-primary mt-1"></i><span>Para compras como invitada, entrega una respuesta clara: podrá verla con su RUT y código <strong>SUP-XXXXXXXXXX</strong>. Los cambios de identidad o eliminación de datos requieren revisión, no se aplican automáticamente.</span></div>
-                <div class="table-responsive"><table class="table table-hover align-middle"><thead class="table-light"><tr><th>Fecha</th><th>Cliente y código</th><th>Tema</th><th>Consulta</th><th class="support-response">Responder</th></tr></thead><tbody>{% for solicitud in solicitudes_privacidad %}<tr><td class="small text-secondary">{{ solicitud.creado_en|date:"d/m/Y H:i" }}</td><td class="support-ticket">{% if solicitud.cliente %}<strong>{{ solicitud.cliente.nombre }}</strong><br><small class="text-muted">{{ solicitud.cliente.rut }}</small><br>{% else %}<span class="text-muted">Cliente anonimizado</span><br>{% endif %}<code class="small">{{ solicitud.codigo_consulta }}</code></td><td><span class="badge text-bg-light border text-dark">{{ solicitud.get_tipo_display }}</span></td><td class="small text-secondary" style="min-width:220px">{{ solicitud.detalle|default:"Sin detalle adicional" }}</td><td class="support-response"><form method="post" action="{% url 'responder_solicitud_soporte' solicitud.id %}">{% csrf_token %}<label class="visually-hidden" for="respuesta-{{ solicitud.id }}">Respuesta para {{ solicitud.codigo_consulta }}</label><textarea class="form-control form-control-sm mb-2" id="respuesta-{{ solicitud.id }}" name="respuesta" rows="3" minlength="10" maxlength="2000" required placeholder="Escribe una respuesta clara para la clienta."></textarea><button type="submit" class="btn btn-sm btn-primary w-100"><i class="bi bi-send me-1"></i>Responder y cerrar</button></form></td></tr>{% empty %}<tr><td colspan="5" class="text-center text-muted py-5"><i class="bi bi-chat-heart d-block fs-3 mb-2"></i>No hay consultas pendientes.</td></tr>{% endfor %}</tbody></table></div>
+                <div class="table-responsive"><table class="table table-hover align-middle"><thead class="table-light"><tr><th>Fecha</th><th>Cliente y código</th><th>Tema</th><th>Consulta</th><th class="support-response">Responder</th></tr></thead><tbody>{% for solicitud in solicitudes_privacidad %}<tr><td class="small text-secondary">{{ solicitud.creado_en|date:"d/m/Y H:i" }}</td><td class="support-ticket">{% if solicitud.cliente %}<strong>{{ solicitud.cliente.nombre|capfirst }}</strong><br><small class="text-muted">{{ solicitud.cliente.rut }}</small><br>{% else %}<span class="text-muted">Cliente anonimizado</span><br>{% endif %}<code class="small">{{ solicitud.codigo_consulta }}</code></td><td><span class="badge text-bg-light border text-dark">{{ solicitud.get_tipo_display }}</span></td><td class="small text-secondary" style="min-width:220px">{{ solicitud.detalle|default:"Sin detalle adicional" }}</td><td class="support-response"><form method="post" action="{% url 'responder_solicitud_soporte' solicitud.id %}">{% csrf_token %}<label class="visually-hidden" for="respuesta-{{ solicitud.id }}">Respuesta para {{ solicitud.codigo_consulta }}</label><textarea class="form-control form-control-sm mb-2" id="respuesta-{{ solicitud.id }}" name="respuesta" rows="3" minlength="10" maxlength="2000" required placeholder="Escribe una respuesta clara para la clienta."></textarea><button type="submit" class="btn btn-sm btn-primary w-100"><i class="bi bi-send me-1"></i>Responder</button></form></td></tr>{% empty %}<tr><td colspan="5" class="text-center text-muted py-5"><i class="bi bi-chat-heart d-block fs-3 mb-2"></i>No hay consultas sin respuesta.</td></tr>{% endfor %}</tbody></table></div>
+                <details class="dashboard-details mt-4"><summary><span><span class="eyebrow d-block mb-1">HISTORIAL DE ATENCIÓN</span><strong>Respuestas enviadas</strong></span><span class="small text-secondary">{{ solicitudes_respondidas|length }} recientes <i class="bi bi-chevron-down ms-2"></i></span></summary><div class="p-3"><div class="table-responsive"><table class="table table-sm align-middle mb-0"><thead class="table-light"><tr><th>Fecha</th><th>Cliente y código</th><th>Tema</th><th>Respuesta enviada</th></tr></thead><tbody>{% for solicitud in solicitudes_respondidas %}<tr><td class="small text-secondary">{{ solicitud.respondido_en|default:solicitud.creado_en|date:"d/m/Y H:i" }}</td><td>{% if solicitud.cliente %}<strong class="small">{{ solicitud.cliente.nombre|capfirst }}</strong>{% else %}<span class="small text-secondary">Cliente anonimizado</span>{% endif %}<br><code class="small">{{ solicitud.codigo_consulta }}</code></td><td><span class="badge text-bg-light border text-dark">{{ solicitud.get_tipo_display }}</span></td><td class="small text-secondary" style="min-width:260px">{{ solicitud.respuesta|linebreaksbr }}</td></tr>{% empty %}<tr><td colspan="4" class="text-center text-muted py-4">Aún no hay respuestas enviadas.</td></tr>{% endfor %}</tbody></table></div></div></details>
             </div>
         </div>
-    </div>
+    </main>
 
     <!-- MODAL 1: CREAR/EDITAR PRODUCTO -->
     <div class="modal fade" id="modalProducto" tabindex="-1" aria-hidden="true">
@@ -602,7 +685,9 @@
             const empaque = valorCalculadora('costo_empaque');
             const otrosCostos = valorCalculadora('otros_costos');
             const margenObjetivo = valorCalculadora('margen_ganancia');
-            const comision = Math.min(99, valorCalculadora('comision_pago'));
+            const comisionInput = document.getElementById('comision_pago');
+            const comision = Math.min(30, valorCalculadora('comision_pago'));
+            if (Number(comisionInput.value) > 30) comisionInput.value = comision;
             const costosDirectos = costoProducto + transporte + empaque + otrosCostos;
             const factorComision = 1 - (comision / 100);
             const precioMinimo = costosDirectos / factorComision;
@@ -619,14 +704,71 @@
             document.getElementById('res_precio_minimo').innerText = formatoPesos(precioMinimo);
             document.getElementById('res_precioventa').innerText = costosDirectos ? formatoPesos(precioSugerido) : '—';
             document.getElementById('resumen_precio').innerText = costosDirectos
-                ? 'Incluye ' + margenObjetivo.toLocaleString('es-CL') + '% de margen y ' + comision.toLocaleString('es-CL') + '% de comisión.'
+                ? 'Margen objetivo: ' + margenObjetivo.toLocaleString('es-CL') + '% sobre costos · Comisión: ' + comision.toLocaleString('es-CL') + '%.'
                 : 'Ingresa el costo de la prenda para calcular.';
+
+            const enlaceReporte = document.getElementById('descargarReporteCalculadora');
+            if (enlaceReporte) {
+                const parametros = new URLSearchParams({
+                    nombre_prenda: document.getElementById('nombre_prenda_calculadora').value,
+                    costo_producto: costoProducto,
+                    costo_transporte: transporte,
+                    costo_empaque: empaque,
+                    otros_costos: otrosCostos,
+                    comision_pago: comision,
+                    margen_ganancia: margenObjetivo,
+                });
+                enlaceReporte.href = enlaceReporte.dataset.baseUrl + '?' + parametros.toString();
+                enlaceReporte.classList.toggle('disabled', !costosDirectos);
+                enlaceReporte.setAttribute('aria-disabled', costosDirectos ? 'false' : 'true');
+            }
+
+            const formularioGuardar = document.getElementById('guardarCalculoForm');
+            if (formularioGuardar) {
+                const valores = {
+                    nombre_prenda: document.getElementById('nombre_prenda_calculadora').value,
+                    costo_producto: costoProducto,
+                    costo_transporte: transporte,
+                    costo_empaque: empaque,
+                    otros_costos: otrosCostos,
+                    comision_pago: comision,
+                    margen_ganancia: margenObjetivo,
+                };
+                Object.entries(valores).forEach(([nombre, valor]) => {
+                    formularioGuardar.elements[nombre].value = valor;
+                });
+                document.getElementById('guardarCalculoButton').disabled = !costosDirectos || !formularioGuardar.elements.nombre_prenda.value.trim();
+            }
         }
 
         function resetearCalculadora() {
             document.getElementById('formCalculadora').reset();
             calcularPrecioVenta();
         }
+
+        document.getElementById('descargarReporteCalculadora').addEventListener('click', (evento) => {
+            if (evento.currentTarget.getAttribute('aria-disabled') === 'true') evento.preventDefault();
+        });
+
+        document.querySelectorAll('[data-dashboard-tab]').forEach((boton) => {
+            boton.addEventListener('click', () => {
+                const destino = boton.dataset.dashboardTab;
+                const pestana = document.querySelector(`#adminTabs [data-bs-target="${destino}"]`);
+                if (!pestana) return;
+                bootstrap.Tab.getOrCreateInstance(pestana).show();
+                document.getElementById('adminTabs').scrollIntoView({ behavior: 'smooth', block: 'start' });
+            });
+        });
+
+        document.querySelectorAll('#adminTabs button[data-bs-toggle="tab"]').forEach((pestana) => {
+            pestana.addEventListener('shown.bs.tab', (evento) => {
+                const destino = evento.target.getAttribute('data-bs-target');
+                if (destino) window.history.replaceState(null, '', destino);
+            });
+        });
+
+        const pestanaSolicitada = document.querySelector(`#adminTabs [data-bs-target="${window.location.hash}"]`);
+        if (pestanaSolicitada) bootstrap.Tab.getOrCreateInstance(pestanaSolicitada).show();
 
         calcularPrecioVenta();
     </script>

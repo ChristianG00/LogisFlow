@@ -1,4 +1,5 @@
 <!DOCTYPE html>
+{% load formato_pesos %}
 <html lang="es">
 <head>
     <meta charset="UTF-8">
@@ -7,57 +8,85 @@
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css">
     <style>
-        :root { --ink: #34233d; --brand: #b4487a; --surface: #fff; --muted: #7b7085; }
-        body { min-height: 100vh; color: var(--ink); background: radial-gradient(circle at 92% 5%, #fbe2ee 0, transparent 30rem), #fcf7fa; }
-        .site-nav { background: rgba(255,255,255,.88); border-bottom: 1px solid #e6eaf1; backdrop-filter: blur(12px); }
+        :root { --ink: #392738; --brand: #c4447b; --brand-dark: #a52f62; --surface: #fff; --muted: #746471; --line: #efdde5; }
+        body { min-height: 100vh; color: var(--ink); background: #fbf9f8; }
+        .site-nav { background: #fff; border-bottom: 1px solid var(--line); }
         .store-shell { max-width: 1180px; }
-        .brand { letter-spacing: .04em; }
-        .search-box { max-width: 480px; }
-        .search-box .form-control { border-color: #dfe5ee; min-height: 42px; }
-        .search-box .form-control:focus { box-shadow: 0 0 0 .2rem rgba(180,72,122,.12); border-color: #df91b4; }
-        .hero { position: relative; overflow: hidden; border-radius: 26px; background: linear-gradient(125deg, #34233d, #7c3f69 66%, #b4487a); color: #fff; }
-        .hero::before { content: ''; position: absolute; width: 350px; height: 350px; right: -115px; top: -175px; border: 58px solid rgba(255,255,255,.07); border-radius: 50%; }
-        .hero::after { content: ''; position: absolute; width: 190px; height: 190px; right: 15%; bottom: -140px; background: rgba(65,216,171,.16); border-radius: 50%; }
-        .hero-content { position: relative; z-index: 1; }
-        .eyebrow { color: #7be5c2; font-size: .75rem; font-weight: 800; letter-spacing: .1em; }
-        .hero h1 { max-width: 650px; }
-        .service-card { background: var(--surface); border: 1px solid #e8ecf3; border-radius: 16px; box-shadow: 0 8px 24px rgba(30,50,85,.05); }
-        .service-icon { width: 40px; height: 40px; display: inline-flex; align-items: center; justify-content: center; border-radius: 12px; color: var(--brand); background: #fbe6ef; }
-        .section-label { color: var(--brand); font-size: .72rem; font-weight: 800; letter-spacing: .1em; }
-        .category-nav { display: flex; gap: .55rem; overflow-x: auto; padding: .2rem .1rem .7rem; scrollbar-width: thin; }
-        .category-chip { flex: 0 0 auto; border: 1px solid #dfe6f0; border-radius: 999px; color: #657287; background: #fff; padding: .48rem .85rem; font-size: .82rem; font-weight: 700; text-decoration: none; transition: .18s ease; }
-        .category-chip:hover { border-color: #e4a9c3; color: var(--brand); background: #fff4f8; }
-        .category-chip.active { border-color: var(--brand); color: white; background: var(--brand); box-shadow: 0 6px 14px rgba(180,72,122,.2); }
-        .product-card { border: 0; border-radius: 19px; overflow: hidden; box-shadow: 0 12px 30px rgba(30,50,85,.08); background: #fff; transition: transform .25s ease, box-shadow .25s ease; }
-        .product-card:hover { transform: translateY(-5px); box-shadow: 0 18px 36px rgba(30,50,85,.14); }
+        .brand { color: var(--ink) !important; letter-spacing: .02em; }
+        .brand i { color: var(--brand); }
+        .search-box { max-width: 500px; }
+        .search-box .form-control { min-height: 44px; border-color: #e5d2dc; background: #fff; }
+        .search-box .form-control:focus { box-shadow: 0 0 0 .22rem rgba(196,68,123,.13); border-color: #d7769c; }
+        .search-box .btn-dark { border-color: #472d3d; background: #472d3d; }
+        .hero { position: relative; overflow: hidden; border-radius: 24px; background: linear-gradient(125deg, #34233d, #7c3f69 66%, #b4487a); color: #fff; }
+        .hero::before { content: ''; position: absolute; width: 310px; height: 310px; right: -100px; top: -175px; border: 52px solid rgba(255,255,255,.07); border-radius: 50%; }
+        .hero-content { position: relative; z-index: 1; max-width: 680px; }
+        .hero h1 { max-width: 640px; font-size: clamp(2.25rem, 4.6vw, 4rem); font-weight: 800; line-height: 1.07; letter-spacing: -.055em; }
+        .eyebrow { color: #f9c5d9; font-size: .73rem; font-weight: 800; letter-spacing: .13em; }
+        .site-nav .btn-warning { border-color: #f4d5e1; background: #fff0f5; color: #8d315b; }
+        .site-nav .btn-warning:hover { border-color: #eebed0; background: #fbe1eb; color: #742447; }
+        .section-label { color: var(--brand); font-size: .72rem; font-weight: 800; letter-spacing: .12em; }
+        .category-nav { display: flex; gap: .45rem; overflow-x: auto; padding: .2rem 0 .7rem; scrollbar-width: thin; }
+        .category-chip { flex: 0 0 auto; border: 1px solid #ead8e0; border-radius: 999px; color: #624c5a; background: #fff; padding: .48rem .8rem; font-size: .82rem; font-weight: 700; text-decoration: none; transition: background .16s ease, border-color .16s ease; }
+        .category-chip:hover { border-color: #d7769c; color: var(--brand); background: #fff4f8; }
+        .category-chip.active { border-color: var(--brand); color: #fff; background: var(--brand); box-shadow: none; }
+        .product-card { border: 1px solid #eee6e9; border-radius: 16px; overflow: hidden; box-shadow: none; background: #fff; transition: transform .2s ease, box-shadow .2s ease, border-color .2s ease; }
+        .product-card:hover { transform: translateY(-3px); border-color: #e7bdcf; box-shadow: 0 12px 26px rgba(83,46,64,.09); }
         .product-image-link { display: block; color: inherit; text-decoration: none; }
-        .product-image-wrap { position: relative; height: 245px; overflow: hidden; background: #edf1f7; }
-        .product-image { width: 100%; height: 100%; object-fit: cover; transition: transform .45s ease; }
-        .product-card:hover .product-image { transform: scale(1.045); }
-        .img-placeholder { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; color: #9ca8ba; font-size: 2.5rem; }
-        .stock-badge { position: absolute; top: 12px; left: 12px; padding: .42rem .65rem; border-radius: 999px; font-size: .7rem; font-weight: 800; box-shadow: 0 4px 10px rgba(22,32,51,.12); }
-        .category-tag { color: #758197; font-size: .72rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
+        .product-image-wrap { position: relative; height: 268px; overflow: hidden; background: #f7eaf0; }
+        .product-image { width: 100%; height: 100%; object-fit: cover; transition: transform .3s ease; }
+        .product-card:hover .product-image { transform: scale(1.02); }
+        .img-placeholder { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; color: #b69da9; font-size: 2.5rem; }
+        .stock-badge { position: absolute; top: 12px; left: 12px; padding: .32rem .6rem; border-radius: 999px; font-size: .7rem; font-weight: 800; box-shadow: none; }
+        .category-tag { color: #8b7380; font-size: .7rem; font-weight: 750; letter-spacing: .06em; text-transform: uppercase; }
         .product-title { font-size: 1rem; font-weight: 750; line-height: 1.25; }
         .product-title a { color: var(--ink); text-decoration: none; }
-        .product-title a:hover { color: var(--brand); }
-        .price-tag { color: var(--ink); font-size: 1.45rem; font-weight: 800; letter-spacing: -.03em; }
-        .product-purchase { margin-top: 1.15rem; padding-top: 1rem; border-top: 1px solid #f0e7ec; }
-        .product-button { border-radius: 12px; min-height: 44px; }
+        .product-title a:hover { color: var(--brand); text-decoration: underline; text-underline-offset: 3px; }
+        .price-tag { color: var(--brand-dark); font-size: 1.35rem; font-weight: 800; letter-spacing: -.03em; }
+        .product-purchase { margin-top: 1.1rem; padding-top: 1rem; border-top: 1px solid #f1e6eb; }
+        .product-button { min-height: 44px; }
         .card-size-picker { display: flex; flex-wrap: wrap; gap: .42rem; }
         .card-size-option { position: relative; cursor: pointer; }
         .card-size-option input { position: absolute; opacity: 0; pointer-events: none; }
-        .card-size-option span { display: inline-flex; align-items: center; justify-content: center; min-width: 39px; min-height: 35px; padding: .25rem .48rem; border: 1px solid #d9dfe8; border-radius: 9px; color: #4e596a; background: #fff; font-size: .78rem; font-weight: 800; transition: .18s ease; }
-        .card-size-option:hover span { border-color: #d484aa; color: var(--brand); background: #fff7fb; }
-        .card-size-option input:focus-visible + span { outline: 3px solid rgba(180,72,122,.24); outline-offset: 2px; }
-        .card-size-option input:checked + span { border-color: var(--brand); color: #fff; background: var(--brand); box-shadow: 0 4px 10px rgba(180,72,122,.2); }
-        .card-size-unavailable { display: inline-flex; align-items: center; justify-content: center; min-width: 39px; min-height: 35px; padding: .25rem .48rem; border: 1px solid #eceff3; border-radius: 9px; color: #a5adbb; background: #f7f8fa; font-size: .78rem; font-weight: 800; text-decoration: line-through; }
-        .empty-state { border: 1px dashed #cad4e4; border-radius: 20px; background: rgba(255,255,255,.7); padding: 4rem 1.5rem; }
-        .btn-primary { --bs-btn-bg: #b4487a; --bs-btn-border-color: #b4487a; --bs-btn-hover-bg: #93365f; --bs-btn-hover-border-color: #93365f; --bs-btn-active-bg: #7a294e; --bs-btn-active-border-color: #7a294e; }
+        .card-size-option span { display: inline-flex; align-items: center; justify-content: center; min-width: 39px; min-height: 35px; padding: .25rem .48rem; border: 1px solid #ead6df; border-radius: 7px; color: #574350; background: #fff; font-size: .78rem; font-weight: 800; transition: .16s ease; }
+        .card-size-option:hover span { border-color: #d7769c; color: var(--brand); background: #fff4f8; }
+        .card-size-option input:focus-visible + span { outline: 3px solid rgba(196,68,123,.27); outline-offset: 2px; }
+        .card-size-option input:checked + span { border-color: var(--brand); color: #fff; background: var(--brand); box-shadow: none; }
+        .card-size-unavailable { display: inline-flex; align-items: center; justify-content: center; min-width: 39px; min-height: 35px; padding: .25rem .48rem; border: 1px solid #f0e8eb; border-radius: 7px; color: #aaa0a5; background: #faf7f8; font-size: .78rem; font-weight: 800; text-decoration: line-through; }
+        .empty-state { border: 1px dashed #e0cad5; border-radius: 14px; background: #fff; padding: 4rem 1.5rem; }
+        .btn-primary { --bs-btn-bg: #c4447b; --bs-btn-border-color: #c4447b; --bs-btn-hover-bg: #a52f62; --bs-btn-hover-border-color: #a52f62; --bs-btn-active-bg: #88254f; --bs-btn-active-border-color: #88254f; }
         .text-primary { color: var(--brand) !important; }
-        @media (max-width: 767px) { .hero { border-radius: 0 0 24px 24px; margin-left: -12px; margin-right: -12px; } .product-image-wrap { height: 220px; } }
+        .store-curtain { position: fixed; z-index: 2200; inset: 0; overflow: hidden; pointer-events: none; background: radial-gradient(circle at center, #fff3f8 0, #f4c4d8 42%, #b14473 100%); }
+        .store-curtain::before { position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 8%, rgba(255,255,255,.72), transparent 33%), linear-gradient(90deg, rgba(255,255,255,.1), transparent 28%, transparent 72%, rgba(255,255,255,.1)); content: ''; }
+        .store-curtain-panel { position: absolute; inset-block: 0; width: 51%; overflow: hidden; background: linear-gradient(115deg, #7d214e 0%, #b82f69 20%, #eb7aa8 46%, #b72c65 72%, #772045 100%); box-shadow: inset 0 0 45px rgba(64,12,38,.22), inset 0 0 0 1px rgba(255,255,255,.16), 0 0 18px rgba(80,23,49,.15); transition: transform 1s cubic-bezier(.7,0,.18,1); will-change: transform; }
+        .store-curtain-panel::before { position: absolute; inset: 0; background: repeating-linear-gradient(90deg, rgba(255,255,255,.2) 0 1px, rgba(255,255,255,0) 1px 22px, rgba(75,11,40,.12) 23px 27px, rgba(255,255,255,.11) 30px 33px, rgba(255,255,255,0) 36px 52px); mix-blend-mode: soft-light; opacity: .82; content: ''; }
+        .store-curtain-panel::after { position: absolute; inset: 0; background: linear-gradient(145deg, rgba(255,255,255,.34), transparent 28%, rgba(74,12,42,.18) 72%, transparent); content: ''; }
+        .store-curtain-panel-left { left: 0; clip-path: polygon(0 0, 100% 0, 97% 50%, 100% 100%, 0 100%); transform-origin: left center; }
+        .store-curtain-panel-right { right: 0; background: linear-gradient(245deg, #7d214e 0%, #b82f69 20%, #eb7aa8 46%, #b72c65 72%, #772045 100%); clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%, 3% 50%); transform-origin: right center; }
+        .store-curtain-seam { position: absolute; z-index: 2; top: 0; bottom: 0; left: 50%; width: 5px; transform: translateX(-50%); background: linear-gradient(90deg, rgba(91,17,53,.58), rgba(255,232,241,.86) 50%, rgba(91,17,53,.58)); box-shadow: 0 0 18px rgba(86,12,45,.3); transition: opacity .24s ease; }
+        .store-curtain-mark { position: absolute; z-index: 3; top: 50%; left: 50%; display: grid; place-items: center; width: 158px; min-height: 158px; padding: 1rem; transform: translate(-50%, -50%); border: 1px solid rgba(255,255,255,.72); border-radius: 50%; color: #fff; background: radial-gradient(circle at 34% 22%, rgba(255,255,255,.35), rgba(119,24,67,.38) 56%, rgba(83,12,44,.58)); box-shadow: 0 0 0 7px rgba(255,231,241,.13), 0 20px 42px rgba(65,14,40,.26); text-align: center; animation: curtain-mark-arrival .5s ease-out both; transition: opacity .25s ease, transform .5s cubic-bezier(.4,0,.2,1); }
+        .store-curtain-mark i { display: block; margin-bottom: .28rem; font-size: 2.55rem; text-shadow: 0 3px 9px rgba(73,13,42,.22); }
+        .store-curtain-mark strong { display: block; font-size: .86rem; font-weight: 800; letter-spacing: .15em; }
+        .store-curtain-mark small { display: block; margin-top: .28rem; color: #ffe8f1; font-size: .56rem; font-weight: 700; letter-spacing: .17em; }
+        .store-curtain.is-opening .store-curtain-panel-left { transform: translateX(-108%) rotate(-.45deg); }
+        .store-curtain.is-opening .store-curtain-panel-right { transform: translateX(108%) rotate(.45deg); }
+        .store-curtain.is-opening .store-curtain-seam { opacity: 0; }
+        .store-curtain.is-opening .store-curtain-mark { opacity: 0; transform: translate(-50%, -50%) scale(.72); }
+        .store-curtain.is-finished { visibility: hidden; }
+        @keyframes curtain-mark-arrival { from { opacity:0; transform:translate(-50%, -45%) scale(.78); } to { opacity:1; transform:translate(-50%, -50%) scale(1); } }
+        @media (prefers-reduced-motion: reduce) { .store-curtain { display: none; } }
+        @media (max-width: 575px) { .store-curtain-mark { width:132px; min-height:132px; } .store-curtain-mark i { font-size:2.2rem; } }
+        @media (max-width: 767px) { .hero { border-radius: 18px; } .product-image-wrap { height: 230px; } }
     </style>
 </head>
 <body class="d-flex flex-column">
+    <div class="store-curtain" id="store-curtain" aria-hidden="true">
+        <div class="store-curtain-panel store-curtain-panel-left"></div>
+        <div class="store-curtain-panel store-curtain-panel-right"></div>
+        <span class="store-curtain-seam"></span>
+        <div class="store-curtain-mark"><div><i class="bi bi-handbag-fill"></i><strong>LOGISFLOW</strong><small>MODA FEMENINA</small></div></div>
+    </div>
+    <noscript><style>.store-curtain { display:none; }</style></noscript>
     <nav class="site-nav py-3">
         <div class="container store-shell d-flex flex-wrap align-items-center gap-2">
             <a class="brand text-decoration-none text-primary fw-bold fs-5 me-md-2" href="{% url 'catalogo' %}"><i class="bi bi-box-seam me-2"></i>LOGISFLOW</a>
@@ -78,21 +107,28 @@
     </nav>
 
     <main class="flex-grow-1">
-        <section class="container store-shell pt-4 pt-lg-5"><div class="hero p-4 p-md-5"><div class="hero-content"><p class="eyebrow mb-2">LOGISFLOW · MODA FEMENINA</p><h1 class="display-6 fw-bold mb-3">Prendas que combinan contigo, entrega que entiendes.</h1><p class="lead text-white-50 mb-4">Elige tu talla, revisa el stock disponible y conoce el despacho antes de pagar.</p><div class="d-flex flex-wrap gap-2"><a href="#catalogo" class="btn btn-light rounded-pill px-4 fw-bold">Ver colección <i class="bi bi-arrow-down ms-1"></i></a></div></div></div></section>
+        <section class="container store-shell pt-4 pt-lg-5">
+            <div class="hero p-4 p-md-5">
+                <div class="hero-content">
+                    <p class="eyebrow mb-2">LOGISFLOW · MODA FEMENINA</p>
+                    <h1 class="mb-3">Ropa femenina con stock por talla.</h1>
+                    <p class="lead text-white-50 mb-4">Elige tus prendas, revisa la disponibilidad y agrégalas al carrito.</p>
+                    <a href="#catalogo" class="btn btn-light rounded-pill px-4 fw-bold">Ver prendas <i class="bi bi-arrow-down ms-1"></i></a>
+                </div>
+            </div>
+        </section>
 
-        <section class="container store-shell my-4"><div class="row g-3"><div class="col-md-4"><div class="service-card h-100 p-3 d-flex gap-3 align-items-center"><span class="service-icon"><i class="bi bi-box-seam"></i></span><div><strong class="d-block">Stock disponible</strong><small class="text-secondary">La talla se confirma antes de pagar.</small></div></div></div><div class="col-md-4"><div class="service-card h-100 p-3 d-flex gap-3 align-items-center"><span class="service-icon"><i class="bi bi-truck"></i></span><div><strong class="d-block">Entrega flexible</strong><small class="text-secondary">Retiro, Metro o despacho a domicilio.</small></div></div></div><div class="col-md-4"><div class="service-card h-100 p-3 d-flex gap-3 align-items-center"><span class="service-icon"><i class="bi bi-person-check"></i></span><div><strong class="d-block">Compra como prefieras</strong><small class="text-secondary">Compra como invitada o inicia sesión para administrar tus pedidos.</small></div></div></div></div></section>
-
-        <section id="catalogo" class="container store-shell pb-5"><div class="mb-2"><p class="section-label mb-1">CATÁLOGO</p>{% if query %}<h2 class="h3 fw-bold mb-0">Resultados para “{{ query }}”</h2>{% elif categoria_actual %}<h2 class="h3 fw-bold mb-0">{{ categoria_actual_nombre }}</h2>{% else %}<h2 class="h3 fw-bold mb-0">Explora la colección</h2>{% endif %}</div>
+        <section id="catalogo" class="container store-shell pt-4 pb-5"><div class="mb-2"><p class="section-label mb-1">CATÁLOGO</p>{% if query %}<h2 class="h3 fw-bold mb-0">Resultados para “{{ query }}”</h2>{% elif categoria_actual %}<h2 class="h3 fw-bold mb-0">{{ categoria_actual_nombre }}</h2>{% else %}<h2 class="h3 fw-bold mb-0">Explora la colección</h2>{% endif %}</div>
             <nav class="category-nav mb-3" aria-label="Categorías de productos"><a href="{% if query %}?q={{ query|urlencode }}{% else %}{% url 'catalogo' %}{% endif %}" class="category-chip {% if not categoria_actual %}active{% endif %}"><i class="bi bi-grid me-1"></i>Todo</a>{% for codigo, nombre in categorias %}<a href="?{% if query %}q={{ query|urlencode }}&amp;{% endif %}categoria={{ codigo }}" class="category-chip {% if categoria_actual == codigo %}active{% endif %}">{{ nombre }}</a>{% endfor %}</nav>
             <div class="row g-4">
                 {% for producto in productos %}
                     <div class="col-sm-6 col-lg-3">
                         <article class="product-card h-100 position-relative">
-                            <a class="product-image-link" href="{% url 'producto_detalle' producto.id %}" aria-label="Ver tallas de {{ producto.nombre }}">
+                            <a class="product-image-link" href="{% url 'producto_detalle' producto.id %}" aria-label="Ver tallas de {{ producto.nombre|capfirst }}">
                                 <div class="product-image-wrap">
                                     {% if producto.stock_total <= 0 %}<span class="stock-badge bg-danger text-white">Agotado</span>{% elif producto.stock_total <= 3 %}<span class="stock-badge bg-warning text-dark">Últimas {{ producto.stock_total }}</span>{% else %}<span class="stock-badge bg-success text-white">{{ producto.stock_total }} disponibles</span>{% endif %}
                                     {% if producto.imagen %}
-                                        <img src="{{ producto.imagen.url }}" class="product-image" alt="{{ producto.nombre }}" loading="lazy" onerror="this.classList.add('d-none'); this.nextElementSibling.classList.remove('d-none');">
+                                        <img src="{{ producto.imagen.url }}" class="product-image" alt="{{ producto.nombre|capfirst }}" loading="lazy" onerror="this.classList.add('d-none'); this.nextElementSibling.classList.remove('d-none');">
                                         <div class="img-placeholder d-none"><i class="bi bi-image"></i></div>
                                     {% else %}
                                         <div class="img-placeholder"><i class="bi bi-image"></i></div>
@@ -101,15 +137,15 @@
                             </a>
                             <div class="p-3 p-lg-4">
                                 <span class="category-tag">{{ producto.categoria_publica }}</span>
-                                <h3 class="product-title mt-2 mb-1"><a href="{% url 'producto_detalle' producto.id %}">{{ producto.nombre }}</a></h3>
+                                <h3 class="product-title mt-2 mb-1"><a href="{% url 'producto_detalle' producto.id %}">{{ producto.nombre|capfirst }}</a></h3>
                                 <div class="product-purchase">
-                                    <div class="d-flex align-items-center justify-content-between mb-3"><span class="price-tag">${{ producto.precio }}</span><span class="small text-secondary">{{ producto.stock_total }} disponible{{ producto.stock_total|pluralize }}</span></div>
+                                    <div class="mb-3"><span class="price-tag">${{ producto.precio|pesos }}</span></div>
                                     {% if producto.stock_total > 0 %}
                                         <form action="{% url 'agregar_carrito' producto.id %}" method="post">
                                             {% csrf_token %}
                                             <input type="hidden" name="cantidad" value="1">
                                             <label class="small fw-bold d-block mb-2">Elige tu talla</label>
-                                            <div class="card-size-picker mb-3" aria-label="Tallas disponibles para {{ producto.nombre }}">
+                                            <div class="card-size-picker mb-3" aria-label="Tallas disponibles para {{ producto.nombre|capfirst }}">
                                                 {% for variante in producto.variantes.all %}
                                                     {% if variante.stock_disponible > 0 %}
                                                         <label class="card-size-option" title="{{ variante.talla }}: {{ variante.stock_disponible }} disponible{{ variante.stock_disponible|pluralize }}"><input type="radio" name="variante_id" value="{{ variante.id }}" required aria-label="Talla {{ variante.talla }}, {{ variante.stock_disponible }} disponibles"><span>{{ variante.talla }}</span></label>
@@ -135,5 +171,25 @@
     </main>
 
     {% include "partials/footer.html" %}
+    <script>
+        (() => {
+            const curtain = document.getElementById('store-curtain');
+            if (!curtain) return;
+
+            let preferences = {};
+            try { preferences = JSON.parse(localStorage.getItem('logisflow-accessibility')) || {}; } catch { preferences = {}; }
+            const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches || preferences.motion;
+            if (reduceMotion) {
+                curtain.remove();
+                return;
+            }
+
+            window.requestAnimationFrame(() => {
+                window.setTimeout(() => curtain.classList.add('is-opening'), 90);
+            });
+            window.setTimeout(() => curtain.classList.add('is-finished'), 1200);
+            window.setTimeout(() => curtain.remove(), 1280);
+        })();
+    </script>
 </body>
 </html>

@@ -7,29 +7,99 @@
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css">
     <style>
-        body { background: #fcf7fa; color: #34233d; }
-        .hero { background: linear-gradient(135deg, #34233d, #b4487a); color: white; border-radius: 24px; }
-        .terms-card { border: 0; border-radius: 18px; box-shadow: 0 10px 30px rgba(75, 36, 64, .08); }
-        .text-primary { color: #b4487a !important; }
+        :root { --ink:#392738; --brand:#c4447b; --muted:#75636f; }
+        body { background:#fbf9f8; color:var(--ink); }
+        .shell { max-width:960px; }
+        .hero { border:1px solid #efdde5; border-left:4px solid var(--brand); border-radius:18px; background:#fff; color:var(--ink); }
+        .hero .text-white-50 { color:var(--muted)!important; }
+        .terms-card { border:1px solid #efdde5; border-radius:18px; box-shadow:0 10px 26px rgba(71,38,55,.05); }
+        .section-label { color:var(--brand); font-size:.78rem; font-weight:800; letter-spacing:.08em; }
+        .provider-grid dt { color:#6c6670; font-size:.8rem; font-weight:700; margin-bottom:.15rem; }
+        .provider-grid dd { margin-bottom:1rem; }
+        .legal-note { background:#fff5f9; border:1px solid #f3d4e1; border-radius:14px; }
+        .text-primary { color:var(--brand)!important; }
+        .btn-outline-primary { --bs-btn-color:var(--brand); --bs-btn-border-color:var(--brand); --bs-btn-hover-bg:var(--brand); --bs-btn-hover-border-color:var(--brand); }
     </style>
 </head>
 <body>
-    <nav class="navbar bg-white border-bottom py-3">
-        <div class="container"><a class="navbar-brand fw-bold text-primary" href="{% url 'catalogo' %}"><i class="bi bi-box-seam me-2"></i>LOGISFLOW</a><a href="{% url 'catalogo' %}" class="btn btn-outline-secondary rounded-pill"><i class="bi bi-arrow-left me-1"></i>Volver a la tienda</a></div>
-    </nav>
-    <main class="container py-4 py-lg-5" style="max-width: 960px;">
-        <section class="hero p-4 p-lg-5 mb-4"><p class="small fw-bold text-white-50 mb-2">COMPRA INFORMADA</p><h1 class="display-6 fw-bold">Términos y condiciones</h1><p class="mb-0 text-white-50">Junto con la Política de privacidad, este documento informa las condiciones antes de iniciar el pago.</p></section>
+    {% include "partials/header.html" %}
+    <main class="container shell py-4 py-lg-5">
+        <section class="hero p-4 p-lg-5 mb-4">
+            <p class="small fw-bold text-white-50 mb-2" style="letter-spacing:.08em;">VERSIÓN 2.0 · 8 DE DICIEMBRE DE 2026</p>
+            <h1 class="display-6 fw-bold">Términos y condiciones</h1>
+            <p class="mb-0 text-white-50">Estas reglas explican la compra, el pago, el despacho, los cambios y los derechos de las personas consumidoras.</p>
+            <a class="btn btn-outline-primary rounded-pill mt-4 px-3 fw-semibold" href="{% url 'catalogo' %}"><i class="bi bi-arrow-left me-1"></i>Volver a la tienda</a>
+        </section>
 
-        <div class="alert alert-light border rounded-4 mb-4"><i class="bi bi-shield-check me-2 text-primary"></i><strong>Términos y privacidad van juntos en la compra.</strong> Son documentos separados para que cada finalidad sea clara, pero se aceptan en el mismo paso del checkout. <a href="{% url 'politica_privacidad' %}">Leer Política de privacidad</a>.</div>
+        <div class="alert alert-light border rounded-4 mb-4">
+            <i class="bi bi-shield-check me-2 text-primary"></i><strong>Documentos vinculados.</strong> Al avanzar al pago se aceptan estos términos, la <a href="{% url 'politica_privacidad' %}">Política de privacidad</a> y la <a href="{% url 'politicas_despacho' %}">Política de despacho</a>. Cada documento conserva una finalidad distinta.
+        </div>
 
-        <section class="card terms-card"><div class="card-body p-4 p-lg-5">
-            <h2 class="h5 fw-bold">1. Compra y pago</h2><p class="text-secondary">Los precios, características, tallas disponibles, modalidad de entrega y plazo estimado se muestran antes del pago. Cuando se elige Starken por pagar, el flete no forma parte del cobro de Mercado Pago y se informa como pago directo al courier. El pedido queda confirmado solo cuando Mercado Pago informa que el pago fue aprobado; no se almacenan datos de tarjetas ni CVV en LogisFlow.</p>
-            <h2 class="h5 fw-bold mt-4">2. Stock y carrito</h2><p class="text-secondary">El carrito se conserva por 15 minutos desde su último cambio. Al avanzar al pago, las tallas se reservan por 15 minutos mientras se confirma la transacción. Si el pago no se aprueba dentro de ese plazo, la reserva se libera y no se genera un pedido confirmado.</p>
-            <h2 class="h5 fw-bold mt-4">3. Entrega y plazos</h2><p class="text-secondary">Puedes elegir retiro coordinado, entrega personal en Metro o despacho a domicilio por Starken. En Metro se atiende el tramo Universidad de Chile–Tobalaba y se cobra un pasaje adulto según el horario de coordinación: $735 en horario bajo, $815 en valle o $895 en punta. En Starken, el flete es por pagar al recibir el despacho; el courier calcula ese valor según destino, peso, volumen y valor declarado. Los plazos se cuentan desde la confirmación del pago y pueden requerir una nueva coordinación si los datos de contacto, dirección o estación están incompletos.</p>
-            <h2 class="h5 fw-bold mt-4">4. Seguimiento y retrasos</h2><p class="text-secondary">Al confirmarse el pedido recibirás un código de seguimiento. Para consultar el estado se requiere ese código junto con el RUT del comprador. Si hay un retraso, se comunicará una actualización y nueva estimación mediante el teléfono registrado.</p>
-            <h2 class="h5 fw-bold mt-4">5. Datos personales</h2><p class="text-secondary">El RUT, nombre, correo, teléfono y dirección se usan únicamente para gestionar la compra, pago, entrega, coordinación y seguimiento. No se solicitan ni almacenan fotografías, datos biométricos, datos de tarjeta ni CVV para este proceso. Revisa la <a href="{% url 'politica_privacidad' %}">Política de privacidad</a> para conocer destinatarios, plazos y derechos.</p>
-            <h2 class="h5 fw-bold mt-4">6. Cambios, consultas y derechos</h2><p class="text-secondary mb-0">Las consultas sobre un pedido deben realizarse tan pronto como sea posible por el canal de ayuda de Mi cuenta. Las personas con cuenta pueden descargar sus datos y abrir una consulta de soporte para que cualquier cambio sensible se revise antes de aplicarse. Estas condiciones no limitan los derechos que reconoce la legislación chilena de protección al consumidor. Revisa también la <a href="{% url 'politicas_despacho' %}">política de despacho, plazos y retrasos</a>.</p>
-        </div></section>
+        <section class="card terms-card mb-4">
+            <div class="card-body p-4 p-lg-5">
+                <p class="section-label mb-2">1. IDENTIFICACIÓN DEL PROVEEDOR</p>
+                <h2 class="h4 fw-bold">Quién vende y cómo contactarle</h2>
+                <dl class="row provider-grid mb-0">
+                    <div class="col-md-6"><dt>Razón social</dt><dd>{{ proveedor.razon_social }}</dd></div>
+                    <div class="col-md-6"><dt>RUT</dt><dd>{{ proveedor.rut }}</dd></div>
+                    <div class="col-md-6"><dt>Domicilio legal</dt><dd>{{ proveedor.domicilio }}</dd></div>
+                    <div class="col-md-6"><dt>Representante legal</dt><dd>{{ proveedor.representante }}</dd></div>
+                    <div class="col-md-6"><dt>Contacto y postventa</dt><dd>{{ proveedor.correo_contacto }}</dd></div>
+                    <div class="col-md-6"><dt>Canal oficial de notificaciones</dt><dd>Correo electrónico indicado por la clienta al comprar y el canal de soporte de LogisFlow</dd></div>
+                </dl>
+            </div>
+        </section>
+
+        <section class="card terms-card">
+            <div class="card-body p-4 p-lg-5">
+                <section>
+                    <p class="section-label mb-2">2. ALCANCE Y ACEPTACIÓN</p>
+                    <h2 class="h4 fw-bold">Reglas aplicables a la tienda</h2>
+                    <p class="text-secondary mb-0">Estos términos regulan las compras realizadas en LogisFlow por personas ubicadas en Chile. Antes de pagar, la clienta puede revisar productos, talla, características relevantes, precio en pesos chilenos, disponibilidad, modalidad de entrega, plazo estimado y costo de despacho cuando corresponda. Las presentes condiciones se interpretan conforme a la Ley N° 19.496 y no limitan los derechos irrenunciables de las personas consumidoras.</p>
+                </section>
+
+                <section class="mt-5">
+                    <p class="section-label mb-2">3. PRODUCTOS, STOCK Y FORMACIÓN DEL CONTRATO</p>
+                    <h2 class="h4 fw-bold">Disponibilidad y confirmación de la compra</h2>
+                    <p class="text-secondary">La tienda informa el stock disponible por talla. El carrito no descuenta stock: conserva su contenido por 15 minutos desde el último cambio. Al iniciar el checkout, la talla seleccionada queda reservada temporalmente por 15 minutos para evitar sobreventa. Si el pago es rechazado, cancelado o no se confirma a tiempo, la reserva se libera y no se genera un pedido confirmado.</p>
+                    <p class="text-secondary mb-0">La solicitud de compra no constituye por sí sola aceptación definitiva. El contrato se perfecciona cuando Mercado Pago informa que el pago fue aprobado y LogisFlow envía al correo registrado una confirmación escrita con el detalle del pedido, total pagado, modalidad de entrega y código de seguimiento. Si se detecta falta de stock antes de esa confirmación, se informa la situación y no se cobra ni confirma una venta inexistente.</p>
+                </section>
+
+                <section class="mt-5">
+                    <p class="section-label mb-2">4. PRECIOS, PAGO Y DOCUMENTACIÓN</p>
+                    <h2 class="h4 fw-bold">Qué se cobra y cómo se procesa</h2>
+                    <p class="text-secondary">Los precios se muestran en pesos chilenos (CLP) e incluyen los impuestos aplicables, incluido el IVA cuando corresponda. El total de productos y el costo de la modalidad de entrega que se cobre en el sitio se muestran antes de pagar. El único medio de pago integrado es <strong>Mercado Pago</strong>. LogisFlow no solicita ni almacena números de tarjeta, códigos de seguridad ni CVV; dichos datos son procesados por la pasarela de pago.</p>
+                    <p class="text-secondary mb-0">La confirmación enviada por correo deja constancia escrita de la compra aprobada y de su detalle. No sustituye una boleta ni factura tributaria. La emisión de DTE requiere una integración y habilitación vigente ante el SII; mientras no exista, el sitio no presenta correos, comprobantes internos ni pantallas como si fueran documentos tributarios.</p>
+                </section>
+
+                <section class="mt-5">
+                    <p class="section-label mb-2">5. DESPACHO, RETIRO Y ENTREGA</p>
+                    <h2 class="h4 fw-bold">Opciones y responsabilidad de entrega</h2>
+                    <p class="text-secondary">Las alternativas disponibles son retiro coordinado, entrega personal en estaciones de Metro entre Universidad de Chile y Tobalaba, y despacho a domicilio mediante Starken. Los plazos se cuentan desde la confirmación del pago y se informan antes de contratar según la modalidad y destino seleccionados. Para Metro se aplica el pasaje adulto de la franja elegida; para domicilio, el flete se informa como monto estimado por pagar al recibir y no se incluye en el cobro de Mercado Pago.</p>
+                    <p class="text-secondary mb-0">El módulo de courier entrega una cotización referencial y asocia el envío al código de seguimiento LogisFlow para centralizar su gestión. Ante una entrega fallida, dirección incompleta, ausencia o dificultad de coordinación, la vendedora informará la incidencia por el medio de contacto registrado y propondrá una nueva coordinación. Cualquier nuevo costo de despacho se comunicará antes de efectuar un reenvío y solo se aplicará si deriva de datos erróneos, ausencia o una nueva instrucción de la clienta; no se cobrará si la incidencia es imputable a LogisFlow o al courier. La responsabilidad de LogisFlow respecto de la entrega se mantiene hasta la recepción conforme del producto, sin perjuicio de los derechos que correspondan frente al transportista. Consulta el detalle en la <a href="{% url 'politicas_despacho' %}">Política de despacho</a>.</p>
+                </section>
+
+                <section class="mt-5">
+                    <p class="section-label mb-2">6. GARANTÍA LEGAL</p>
+                    <h2 class="h4 fw-bold">Productos con falla o falta de idoneidad</h2>
+                    <p class="text-secondary mb-0">Si una prenda presenta una falla de fabricación, defecto de calidad o falta de idoneidad no atribuible a uso indebido, la clienta cuenta con una garantía legal de <strong>seis meses desde la recepción del producto</strong>. Durante ese período puede elegir entre reparación gratuita, cambio del producto o devolución del dinero, según corresponda. Esta garantía es irrenunciable y no se condiciona a embalaje original, etiquetas, políticas comerciales ni a que la clienta pague costos que correspondan a una falla imputable al proveedor.</p>
+                </section>
+
+                <section class="mt-5">
+                    <p class="section-label mb-2">7. RETRACTO Y CAMBIOS VOLUNTARIOS</p>
+                    <h2 class="h4 fw-bold">Talla, color o decisión de compra</h2>
+                    <p class="text-secondary">Para compras electrónicas, LogisFlow reconoce el derecho a retracto dentro de 10 días corridos desde la recepción del producto. Para ejercerlo, la prenda debe mantenerse sin uso, lavado o alteración y conservar sus etiquetas, accesorios y embalaje razonable. Esta exigencia no aplica para restringir la garantía legal. Si en el futuro se ofrecen productos de uso íntimo o con condición sanitaria especial, cualquier regla específica se informará de forma visible antes de la compra y respetará la normativa aplicable.</p>
+                    <p class="text-secondary mb-0">Como política comercial, los cambios voluntarios de talla o color pueden solicitarse dentro de 30 días corridos desde la recepción, sujetos a disponibilidad y al mismo estado de la prenda. En un cambio voluntario, el costo de retorno o reenvío se informa y es asumido por la clienta, salvo error de LogisFlow, producto equivocado o aplicación de garantía legal. La solicitud se realiza por Ayuda y soporte, con el código del pedido.</p>
+                </section>
+
+                <section class="mt-5">
+                    <p class="section-label mb-2">8. PRIVACIDAD, PROPIEDAD INTELECTUAL Y COOKIES</p>
+                    <h2 class="h4 fw-bold">Uso responsable del sitio</h2>
+                    <p class="text-secondary">El tratamiento de datos personales se describe en la <a href="{% url 'politica_privacidad' %}">Política de privacidad</a>. El sitio utiliza cookies técnicas necesarias para operar la sesión, el carrito y las medidas de seguridad. No utiliza cookies publicitarias o analíticas propias para perfilar a la clienta. Fotografías, diseños, marcas, textos y demás contenidos del sitio están protegidos por la normativa de propiedad intelectual e industrial; no pueden reproducirse ni explotarse sin autorización.</p>
+                    <p class="text-secondary mb-0">Las consultas, reclamos, solicitudes de datos o controversias pueden ingresarse por Ayuda y soporte. Esta relación se rige por las leyes de Chile, sin perjuicio de las atribuciones del SERNAC y de la competencia de los tribunales ordinarios que corresponda. Nada de lo indicado en estos términos excluye o reduce derechos que la ley reconoce a las personas consumidoras.</p>
+                </section>
+            </div>
+        </section>
     </main>
     {% include "partials/footer.html" %}
 </body>

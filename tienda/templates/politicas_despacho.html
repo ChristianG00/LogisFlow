@@ -1,66 +1,100 @@
 <!DOCTYPE html>
+{% load formato_pesos %}
 <html lang="es">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Despacho y boleta · LogisFlow</title>
+    <title>Despacho y seguimiento · LogisFlow</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css">
     <style>
-        body { background: #fcf7fa; color: #34233d; }
-        .hero { background: linear-gradient(135deg, #34233d, #b4487a); color: white; border-radius: 24px; }
-        .policy-card { border: 0; border-radius: 18px; box-shadow: 0 10px 30px rgba(75, 36, 64, .08); }
-        .option-icon { width: 44px; height: 44px; border-radius: 12px; display: inline-flex; align-items: center; justify-content: center; background: #fbe6ef; color: #b4487a; }
-        .text-primary { color: #b4487a !important; }
-        .btn-outline-primary { --bs-btn-color: #b4487a; --bs-btn-border-color: #b4487a; --bs-btn-hover-bg: #b4487a; --bs-btn-hover-border-color: #b4487a; }
+        :root { --ink:#392738; --brand:#c4447b; --muted:#75636f; }
+        body { background:#fbf9f8; color:var(--ink); }
+        .shell { max-width:960px; }
+        .hero { border:1px solid #efdde5; border-left:4px solid var(--brand); border-radius:18px; background:#fff; color:var(--ink); }
+        .hero .text-white-50 { color:var(--muted)!important; }
+        .policy-card { border:1px solid #efdde5; border-radius:18px; box-shadow:0 10px 26px rgba(71,38,55,.05); }
+        .option-icon { width:44px; height:44px; border-radius:12px; display:inline-flex; align-items:center; justify-content:center; background:#f7e9ee; color:var(--brand); }
+        .section-label { color:var(--brand); font-size:.78rem; font-weight:800; letter-spacing:.08em; }
+        .notice { background:#fff5f9; border:1px solid #f3d4e1; border-radius:14px; }
+        .text-primary { color:var(--brand)!important; }
+        .btn-outline-primary { --bs-btn-color:var(--brand); --bs-btn-border-color:var(--brand); --bs-btn-hover-bg:var(--brand); --bs-btn-hover-border-color:var(--brand); }
     </style>
 </head>
 <body>
-    <nav class="navbar bg-white border-bottom py-3">
-        <div class="container"><a class="navbar-brand fw-bold text-primary" href="{% url 'catalogo' %}"><i class="bi bi-box-seam me-2"></i>LOGISFLOW</a><div class="d-flex gap-2"><a href="{% url 'catalogo' %}" class="btn btn-outline-secondary rounded-pill"><i class="bi bi-arrow-left me-1"></i>Volver a la tienda</a>{% if not user.is_staff %}<a href="{% url 'solicitar_privacidad' %}" class="btn btn-outline-secondary rounded-pill">Soporte</a>{% endif %}<a href="{% url 'ver_carrito' %}" class="btn btn-outline-secondary rounded-pill">Volver al carrito</a></div></div>
-    </nav>
-    <main class="container py-4 py-lg-5" style="max-width: 960px;">
+    {% include "partials/header.html" %}
+    <main class="container shell py-4 py-lg-5">
         <section class="hero p-4 p-lg-5 mb-4">
-            <p class="small fw-bold text-white-50 mb-2">INFORMACIÓN ANTES DE PAGAR</p>
-            <h1 class="display-6 fw-bold">Despacho claro, seguimiento simple</h1>
-            <p class="mb-0 text-white-50">La modalidad, quién cobra el flete, rango estimado y forma de seguimiento quedan informados antes de iniciar el pago.</p>
+            <p class="small fw-bold text-white-50 mb-2" style="letter-spacing:.08em;">VERSIÓN 2.0 · 8 DE DICIEMBRE DE 2026</p>
+            <h1 class="display-6 fw-bold">Despacho, plazos y seguimiento</h1>
+            <p class="mb-0 text-white-50">La modalidad, el cobro, el plazo de referencia y el mecanismo de seguimiento se informan antes de confirmar la compra.</p>
+            <a class="btn btn-outline-primary rounded-pill mt-4 px-3 fw-semibold" href="{% url 'catalogo' %}"><i class="bi bi-arrow-left me-1"></i>Volver a la tienda</a>
         </section>
 
         <section class="row g-3 mb-4">
             {% for opcion in opciones_entrega %}
-                <div class="col-md-4"><article class="card policy-card h-100"><div class="card-body p-4"><span class="option-icon mb-3"><i class="bi bi-{% if opcion.por_pagar %}truck{% elif opcion.tarifa %}train-lightrail-front{% else %}shop{% endif %}"></i></span><h2 class="h5 fw-bold">{{ opcion.nombre }}</h2><p class="h4 text-primary mb-3">{% if opcion.tarifa %}{{ opcion.tarifa }}{% else %}${{ opcion.costo }}{% endif %}</p><p class="small mb-2"><strong>Plazo:</strong> {{ opcion.plazo }}</p><p class="small text-secondary mb-0">{{ opcion.seguimiento }}</p></div></article></div>
+                <div class="col-md-4">
+                    <article class="card policy-card h-100">
+                        <div class="card-body p-4">
+                            <span class="option-icon mb-3"><i class="bi bi-{% if opcion.por_pagar %}truck{% elif opcion.tarifa %}train-lightrail-front{% else %}shop{% endif %}"></i></span>
+                            <h2 class="h5 fw-bold">{{ opcion.nombre }}</h2>
+                            <p class="h6 text-primary mb-3">{% if opcion.tarifa %}{{ opcion.tarifa }}{% else %}${{ opcion.costo|pesos }}{% endif %}</p>
+                            <p class="small mb-2"><strong>Plazo informado:</strong> {{ opcion.plazo }}</p>
+                            <p class="small text-secondary mb-0">{{ opcion.seguimiento }}</p>
+                        </div>
+                    </article>
+                </div>
             {% endfor %}
         </section>
 
-        <section class="card policy-card mb-4"><div class="card-body p-4 p-lg-5">
-            <h2 class="h4 fw-bold"><i class="bi bi-clock-history text-primary me-2"></i>Plazos y política ante retrasos</h2>
-            <ul class="mb-0 text-secondary">
-                <li>Los plazos se cuentan desde que Mercado Pago confirme el pago y corresponden a días hábiles.</li>
-                <li>Para entrega en Metro, el cliente elige una estación del tramo Universidad de Chile–Tobalaba y la franja de coordinación. Se cobra un pasaje adulto vigente: $735 en horario bajo, $815 en valle o $895 en punta. El valor seleccionado queda registrado en el pedido.</li>
-                <li>En despacho a domicilio, el flete de Starken es <strong>por pagar</strong>: no se cobra por Mercado Pago. Starken determina su valor al gestionar el envío, según destino, peso, volumen y valor declarado, y la persona que recibe el pedido lo paga directamente al courier.</li>
-                <li>El seguimiento se consulta con el RUT y el código entregado al confirmar el pedido; las coordinaciones relevantes se realizan por WhatsApp al número validado en checkout.</li>
-                <li>Si surge un retraso, se informará el estado y la nueva estimación por el canal de contacto registrado.</li>
-                <li>Una dirección, estación o teléfono incompleto puede requerir una nueva coordinación y afectar el plazo informado.</li>
-            </ul>
-        </div></section>
+        <section class="card policy-card mb-4">
+            <div class="card-body p-4 p-lg-5">
+                <p class="section-label mb-2">1. COSTOS Y MOMENTO DEL COBRO</p>
+                <h2 class="h4 fw-bold">Sin cobros ocultos</h2>
+                <ul class="text-secondary mb-0">
+                    <li><strong>Retiro coordinado:</strong> no tiene costo de despacho; la fecha y hora se coordinan después de confirmar el pago.</li>
+                    <li><strong>Entrega en Metro:</strong> la clienta selecciona una estación entre Universidad de Chile y Tobalaba y una franja horaria. Se cobra el pasaje adulto correspondiente a la franja elegida: $735 bajo, $815 valle o $895 punta. Este valor se incorpora al total antes de pagar.</li>
+                    <li><strong>Despacho a domicilio por Starken:</strong> el flete se informa como monto estimado por pagar al recibir. No se suma al pago procesado por Mercado Pago. La estimación busca orientar la decisión de compra, pero el valor efectivo del courier se confirma al gestionar el envío.</li>
+                </ul>
+            </div>
+        </section>
 
-        <section class="card policy-card mb-4"><div class="card-body p-4 p-lg-5">
-            <h2 class="h4 fw-bold"><i class="bi bi-stopwatch text-primary me-2"></i>Compromiso de nivel de servicio</h2>
-            <p class="text-secondary mb-2">LogisFlow controla internamente los pedidos desde la confirmación del pago para detectar retrasos antes de la entrega.</p>
-            <ul class="mb-0 text-secondary">
-                <li><strong>Metro:</strong> compromiso máximo de 2 días hábiles.</li>
-                <li><strong>Despacho por courier:</strong> compromiso máximo de 5 días hábiles.</li>
-                <li><strong>Retiro:</strong> se coordina directamente, por lo que no tiene un vencimiento automático hasta acordar día y hora.</li>
-                <li>Si un pedido se acerca o supera su plazo, se prioriza la coordinación y se comunica una nueva estimación por WhatsApp.</li>
-            </ul>
-        </div></section>
+        <section class="card policy-card mb-4">
+            <div class="card-body p-4 p-lg-5">
+                <p class="section-label mb-2">2. PLAZOS, COORDINACIÓN E INCIDENCIAS</p>
+                <h2 class="h4 fw-bold">Qué ocurre después del pago aprobado</h2>
+                <ul class="text-secondary mb-0">
+                    <li>Los plazos se cuentan desde que Mercado Pago confirma el pago y se expresan en días hábiles. Son estimaciones informadas antes de contratar, no un reemplazo de los derechos legales ante incumplimiento.</li>
+                    <li>Para Metro, la entrega se coordina en la estación y franja seleccionadas. Para retiro, se acuerda día y hora directamente. Para domicilio, la preparación y entrega se coordinan con el courier.</li>
+                    <li>Si el teléfono, dirección o estación están incompletos, la vendedora solicitará una corrección antes de despachar. Si existe un retraso, intento de entrega fallido o falla de coordinación, se comunicará el estado y una nueva estimación por el contacto registrado.</li>
+                    <li>Ante una entrega fallida por ausencia, datos erróneos o una nueva instrucción de la clienta, se propondrá una nueva coordinación antes de reenviar. Si el courier cobra un nuevo flete por esa causa, su monto se informará previamente. No se trasladarán a la clienta costos derivados de un error de LogisFlow o del courier.</li>
+                    <li>LogisFlow mantiene la responsabilidad de gestionar la entrega hasta la recepción conforme del pedido. Esta regla no limita los derechos de la clienta ante producto equivocado, daño, falta de entrega o incumplimiento.</li>
+                </ul>
+            </div>
+        </section>
 
-        <section class="card policy-card border-start border-4 border-warning"><div class="card-body p-4 p-lg-5">
-            <h2 class="h4 fw-bold"><i class="bi bi-receipt text-warning me-2"></i>Boleta electrónica</h2>
-            <p class="mb-0 text-secondary">La emisión de boleta/DTE está definida como una <strong>integración futura con el SII</strong>. Este proyecto no emite ni simula boletas tributarias mientras no exista esa integración y autorización correspondiente.</p>
-        </div></section>
+        <section class="card policy-card mb-4">
+            <div class="card-body p-4 p-lg-5">
+                <p class="section-label mb-2">3. SEGUIMIENTO Y CÓDIGO DEL COURIER</p>
+                <h2 class="h4 fw-bold">Cómo consultar un pedido</h2>
+                <p class="text-secondary">Al confirmarse el pedido se genera un código de seguimiento LogisFlow. Para evitar exponer compras de terceros, la consulta exige ese código junto con el RUT del comprador. Los pedidos de retiro y Metro se actualizan desde la tienda.</p>
+                <p class="text-secondary mb-0">En despacho a domicilio, el módulo de courier entrega una cotización referencial y vincula el envío al código de seguimiento LogisFlow. La vendedora actualiza el estado desde el panel de gestión y comunica a la clienta los antecedentes necesarios para la entrega. El seguimiento centralizado permite consultar la compra sin exponer datos de terceros.</p>
+            </div>
+        </section>
 
-        <p class="text-center small mb-0"><a class="text-decoration-none" href="{% url 'terminos_condiciones' %}">Ver Términos y condiciones de compra</a></p>
+        <section class="card policy-card mb-4">
+            <div class="card-body p-4 p-lg-5">
+                <p class="section-label mb-2">4. POSTVENTA Y DOCUMENTACIÓN</p>
+                <h2 class="h4 fw-bold">Consultas, retracto y respaldo</h2>
+                <p class="text-secondary">Para solicitar una coordinación, informar una incidencia, ejercer garantía legal, retracto o cambio voluntario, utiliza Ayuda y soporte e indica el código del pedido. Revisa los plazos y condiciones en los <a href="{% url 'terminos_condiciones' %}">Términos y condiciones</a>.</p>
+                <p class="text-secondary mb-0">La confirmación enviada al correo deja constancia del pedido aprobado, sus productos, total, modalidad de entrega y código de seguimiento. Es un comprobante interno de compra, no una boleta ni factura. La emisión de DTE requiere integración y habilitación vigente ante el SII.</p>
+            </div>
+        </section>
+
+        <aside class="notice p-4">
+            <strong class="d-block mb-1"><i class="bi bi-chat-heart me-2"></i>Canal de postventa</strong>
+            <span class="small text-secondary">Contacto: {{ proveedor.correo_contacto }}. También puedes ingresar una consulta desde Ayuda y soporte. No incluyas contraseñas ni datos de tarjeta en los mensajes.</span>
+        </aside>
     </main>
     {% include "partials/footer.html" %}
 </body>

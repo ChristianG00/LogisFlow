@@ -7,28 +7,29 @@
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css">
     <style>
-        :root { --ink: #34233d; --brand: #b4487a; --brand-dark: #93365f; }
-        body { min-height: 100vh; color: var(--ink); background: radial-gradient(circle at 5% 8%, #fbe2ee 0, transparent 30rem), radial-gradient(circle at 95% 88%, #e8d8f2 0, transparent 28rem), #fcf7fa; }
-        .auth-shell { max-width: 1080px; }
-        .auth-card { overflow: hidden; border: 0; border-radius: 26px; box-shadow: 0 20px 54px rgba(75,36,64,.14); background: #fff; }
-        .auth-side { position: relative; overflow: hidden; min-height: 100%; color: #fff; background: linear-gradient(145deg, #34233d, #7c3f69 63%, #b4487a); }
-        .auth-side::after { content: ''; position: absolute; width: 210px; height: 210px; right: -85px; bottom: -90px; border: 35px solid rgba(255,255,255,.09); border-radius: 50%; }
+        :root { --ink: #392738; --brand: #c4447b; --brand-dark: #a52f62; }
+        body { min-height: 100vh; color: var(--ink); background: #fbf9f8; }
+        .auth-shell { max-width: 1060px; }
+        .auth-card { overflow: hidden; border: 1px solid #f0dbe4; border-radius: 20px; box-shadow: 0 16px 36px rgba(119,61,90,.09); background: #fff; }
+        .auth-side { position: relative; min-height: 100%; color: #fff; background: #68344e; }
+        .auth-side::after { display: none; }
         .auth-side-content { position: relative; z-index: 1; }
-        .auth-badge { display: inline-flex; align-items: center; gap: .45rem; padding: .45rem .7rem; border: 1px solid rgba(255,255,255,.25); border-radius: 999px; background: rgba(255,255,255,.1); font-size: .74rem; font-weight: 800; letter-spacing: .06em; }
-        .auth-forms { height: 520px; overflow: hidden; background: #fff; transition: height .45s cubic-bezier(.2,.8,.2,1); }
+        .auth-badge { display: inline-flex; align-items: center; gap: .45rem; padding: .4rem .6rem; border: 1px solid rgba(255,255,255,.28); border-radius: 999px; background: rgba(255,255,255,.08); font-size: .72rem; font-weight: 800; letter-spacing: .08em; }
+        .auth-forms { height: 520px; overflow: hidden; background: #fff; transition: height .35s ease; }
         .auth-track { display: flex; align-items: flex-start; width: 200%; transition: transform .45s cubic-bezier(.2,.8,.2,1); }
         .auth-card.is-register .auth-track { transform: translateX(-50%); }
         .auth-card.is-register .auth-forms { height: 900px; }
         .auth-panel { width: 50%; flex: 0 0 50%; padding: 2.4rem 2.5rem; }
         .brand { color: var(--brand); }
-        .form-control { min-height: 47px; border-radius: 11px; border-color: #dcdde6; }
-        .form-control:focus { border-color: #d67da7; box-shadow: 0 0 0 .2rem rgba(180,72,122,.13); }
-        .btn-primary { --bs-btn-bg: #b4487a; --bs-btn-border-color: #b4487a; --bs-btn-hover-bg: #93365f; --bs-btn-hover-border-color: #93365f; --bs-btn-active-bg: #7a294e; --bs-btn-active-border-color: #7a294e; }
+        .auth-panel h2, .auth-side h1 { font-weight: 800; letter-spacing: -.045em; }
+        .form-control { min-height: 47px; border-radius: 7px; border-color: #d6d2cd; }
+        .form-control:focus { border-color: #b55d87; box-shadow: 0 0 0 .2rem rgba(168,56,109,.13); }
+        .btn-primary { --bs-btn-bg: #a8386d; --bs-btn-border-color: #a8386d; --bs-btn-hover-bg: #7b234f; --bs-btn-hover-border-color: #7b234f; --bs-btn-active-bg: #651b40; --bs-btn-active-border-color: #651b40; }
         .switch-button { border: 0; padding: 0; color: var(--brand); background: transparent; font: inherit; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
         .switch-button:hover { color: var(--brand-dark); }
-        .verification-box { border: 1px solid #ead4df; border-radius: 14px; background: #fff8fb; padding: 1rem; }
-        .privacy-check { border: 1px solid #e6e3e8; border-radius: 12px; background: #faf9fb; }
-        .password-toggle { min-width: 48px; color: #8e3c66; border-color: #dcdde6; background: #fff7fa; }
+        .verification-box { border: 1px solid #f0d9e4; border-radius: 10px; background: #fff7fa; padding: 1rem; }
+        .privacy-check { border: 1px solid #f0e3e8; border-radius: 10px; background: #fffafa; }
+        .password-toggle { min-width: 48px; color: #8e3c66; border-color: #d6d2cd; background: #fff; }
         .password-toggle:hover { color: #fff; border-color: var(--brand); background: var(--brand); }
         @media (max-width: 767px) {
             body { display: block !important; }
@@ -67,7 +68,7 @@
                             <div class="d-flex align-items-start justify-content-between gap-3 mb-2"><p class="small fw-bold brand mb-0">INICIAR SESIÓN</p><a class="btn btn-sm btn-outline-secondary rounded-pill" href="{% url 'catalogo' %}"><i class="bi bi-arrow-left me-1"></i>Volver</a></div>
                             <h2 class="h3 fw-bold mb-2">Qué bueno verte de nuevo</h2>
                             <p class="text-secondary small mb-4">Ingresa con el correo o celular asociado a tu cuenta y tu contraseña.</p>
-                            <form method="post" action="{% url 'iniciar_sesion_cliente' %}" novalidate>
+                            <form method="post" action="{% url 'iniciar_sesion_cliente' %}" autocomplete="off" novalidate>
                                 {% csrf_token %}
                                 {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
                                 {% if formulario_ingreso.non_field_errors %}<div class="alert alert-danger rounded-3 small">{{ formulario_ingreso.non_field_errors }}</div>{% endif %}

@@ -17,7 +17,6 @@ urlpatterns = [
     path('mi-cuenta/', views.mi_cuenta, name='mi_cuenta'),
     path('mi-cuenta/direccion/', views.actualizar_direccion_cliente, name='actualizar_direccion_cliente'),
     path('mi-cuenta/resumen-datos/', views.descargar_resumen_mis_datos, name='descargar_resumen_mis_datos'),
-    path('mi-cuenta/mis-datos/', views.descargar_mis_datos, name='descargar_mis_datos'),
     path('mi-cuenta/privacidad/', views.solicitar_privacidad, name='solicitar_privacidad'),
     
     
@@ -31,6 +30,7 @@ urlpatterns = [
     
     # Compra y seguimiento
     path('checkout/', views.crear_pedido, name='crear_pedido'), 
+    path('checkout/cotizar-courier/', views.cotizar_courier, name='cotizar_courier'),
     path('exito/<uuid:referencia>/', views.pedido_exitoso, name='pedido_exitoso'),
     path('seguimiento/', views.seguimiento, name='seguimiento'),
     path('despacho-y-boleta/', views.politicas_despacho, name='politicas_despacho'),
@@ -38,7 +38,7 @@ urlpatterns = [
     path('politica-de-privacidad/', views.politica_privacidad, name='politica_privacidad'),
     path('webhook/', views.webhook_mercadopago, name='webhook_mercadopago'),
     
-    # Administración interna: acceso directo para la dueña, sin enlace público
+    # Administración directa para la dueña
     path('gestion-logisflow/', views.iniciar_sesion_administracion, name='login'),
     path('gestion-logisflow/panel/', views.dashboard, name='dashboard'),
     path('gestion-logisflow/panel/pedido/actualizar/', views.actualizar_estado_pedido, name='actualizar_estado_pedido'),
@@ -48,5 +48,8 @@ urlpatterns = [
     path('gestion-logisflow/panel/producto/eliminar/<int:producto_id>/', views.eliminar_producto, name='eliminar_producto'),
     path('gestion-logisflow/panel/producto/talla/guardar/', views.guardar_talla, name='guardar_talla'),
     path('gestion-logisflow/panel/exportar/', views.exportar_excel, name='exportar_excel'),
+    path('gestion-logisflow/panel/calculadora/reporte/', views.exportar_reporte_calculadora, name='exportar_reporte_calculadora'),
+    path('gestion-logisflow/panel/calculadora/guardar/', views.guardar_calculo_precio, name='guardar_calculo_precio'),
+    path('gestion-logisflow/panel/calculadora/reporte-mensual/', views.exportar_reporte_mensual_precios, name='exportar_reporte_mensual_precios'),
     path('gestion-logisflow/salir/', views.cerrar_sesion_cliente, name='logout'),
 ]

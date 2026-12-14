@@ -4,8 +4,14 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
 
-from .logistica import TARIFAS_METRO_CHOICES, ESTACIONES_METRO_CHOICES, datos_estacion_metro, datos_tarifa_metro
-from .models import Cliente, Producto, SolicitudPrivacidad, VarianteProducto
+from .logistica import (
+    TARIFAS_METRO_CHOICES,
+    ESTACIONES_METRO_CHOICES,
+    formatear_direccion_courier,
+    datos_estacion_metro,
+    datos_tarifa_metro,
+)
+from .models import Cliente, Producto, SolicitudPrivacidad, VarianteProducto, normalizar_texto_inicial
 
 
 def normalizar_rut(rut):
@@ -93,9 +99,14 @@ class CheckoutForm(forms.Form):
     )
     
     direccion = forms.CharField(
-        max_length=200, 
+        max_length=200,
         required=False,
-        widget=forms.TextInput(attrs={'class': 'form-control', 'id': 'campo_direccion', 'placeholder': 'Ej: Estación Tobalaba o Calle Falsa 123'})
+        widget=forms.TextInput(attrs={
+            'class': 'form-control',
+            'id': 'campo_direccion',
+            'placeholder': 'Ej: Avenida Central 1234, Providencia',
+            'autocomplete': 'street-address',
+        }),
     )
 
     guardar_direccion_predeterminada = forms.BooleanField(
@@ -130,7 +141,7 @@ class CheckoutForm(forms.Form):
         nombre = ' '.join(self.cleaned_data['nombre'].split())
         if len(nombre) < 3:
             raise ValidationError("Ingresa tu nombre completo.")
-        return nombre
+        return normalizar_texto_inicial(nombre)
 
     def clean(self):
         cleaned_data = super().clean()
@@ -157,10 +168,12 @@ class CheckoutForm(forms.Form):
         if tipo_entrega == 'Retiro':
             cleaned_data['guardar_direccion_predeterminada'] = False
             cleaned_data['direccion'] = 'Retiro en domicilio (La Granja)'
+            cleaned_data['comuna_despacho'] = ''
             return cleaned_data
 
         if tipo_entrega == 'Metro':
             cleaned_data['guardar_direccion_predeterminada'] = False
+            cleaned_data['comuna_despacho'] = ''
             if not estacion_metro:
                 self.add_error('estacion_metro', 'Selecciona la estación de Metro para coordinar la entrega.')
             if not tarifa_metro:
@@ -177,13 +190,14 @@ class CheckoutForm(forms.Form):
                     self.add_error('tarifa_metro', str(error))
             return cleaned_data
 
-        if tipo_entrega == 'Delivery' and not direccion:
-            self.add_error('direccion', 'Debes ingresar la dirección de envío.')
-        elif tipo_entrega == 'Delivery':
-            if len(direccion) < 4:
-                self.add_error('direccion', 'Ingresa una dirección más específica.')
+        if tipo_entrega == 'Delivery':
+            try:
+                direccion, comuna_despacho = formatear_direccion_courier(direccion)
+            except ValueError as error:
+                self.add_error('direccion', str(error))
             else:
                 cleaned_data['direccion'] = direccion
+                cleaned_data['comuna_despacho'] = comuna_despacho
             
         return cleaned_data
 
@@ -199,7 +213,7 @@ class ProductoForm(forms.ModelForm):
         nombre = ' '.join(self.cleaned_data['nombre'].split())
         if len(nombre) < 2:
             raise ValidationError('El nombre del producto es demasiado corto.')
-        return nombre
+        return normalizar_texto_inicial(nombre)
 
     def clean_precio(self):
         precio = self.cleaned_data['precio']
@@ -278,7 +292,7 @@ class RegistroClienteForm(forms.Form):
         nombre = ' '.join(self.cleaned_data['nombre'].split())
         if len(nombre) < 3:
             raise ValidationError('Ingresa tu nombre completo.')
-        return nombre
+        return normalizar_texto_inicial(nombre)
 
     def clean_telefono(self):
         return normalizar_telefono(self.cleaned_data.get('telefono', ''))
@@ -330,7 +344,8 @@ class RegistroClienteForm(forms.Form):
 
 class AccesoClienteForm(forms.Form):
     identificador = forms.CharField(max_length=254, widget=forms.TextInput(attrs={
-        'class': 'form-control', 'placeholder': 'nombre@correo.cl o 912345678', 'autocomplete': 'username',
+        'class': 'form-control', 'placeholder': 'nombre@correo.cl o 912345678',
+        'autocomplete': 'off', 'autocapitalize': 'none', 'spellcheck': 'false',
     }))
     password = forms.CharField(widget=forms.PasswordInput(attrs={
         'class': 'form-control', 'placeholder': 'Tu contraseña', 'autocomplete': 'current-password',

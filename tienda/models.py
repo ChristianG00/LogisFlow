@@ -16,6 +16,13 @@ def generar_codigo_seguimiento():
 def generar_codigo_soporte():
     return f'SUP-{secrets.token_hex(5).upper()}'
 
+
+def normalizar_texto_inicial(valor):
+    # Conserva la escritura ingresada y asegura una inicial visible en mayúscula
+    texto = ' '.join(str(valor or '').split())
+    return f'{texto[:1].upper()}{texto[1:]}' if texto else texto
+
+
 class Producto(models.Model):
     CATEGORIAS = [
         ('SUPERIOR', 'Tops y poleras (general)'),
@@ -60,6 +67,10 @@ class Producto(models.Model):
 
     def __str__(self):
         return self.nombre
+
+    def save(self, *args, **kwargs):
+        self.nombre = normalizar_texto_inicial(self.nombre)
+        super().save(*args, **kwargs)
 
     def stock_total(self):
         return sum(variante.stock_disponible for variante in self.variantes.all())
@@ -108,6 +119,10 @@ class Cliente(models.Model):
 
     def __str__(self):
         return self.nombre
+
+    def save(self, *args, **kwargs):
+        self.nombre = normalizar_texto_inicial(self.nombre)
+        super().save(*args, **kwargs)
 
     @property
     def telefono_whatsapp(self):
@@ -174,6 +189,10 @@ class Pedido(models.Model):
         max_length=200,
         default='Consulta con tu RUT y código de seguimiento en LogisFlow.',
     )
+    courier_nombre = models.CharField(max_length=100, blank=True, default='', editable=False)
+    codigo_courier = models.CharField(max_length=40, blank=True, default='', editable=False)
+    costo_courier_estimado = models.PositiveIntegerField(default=0, editable=False)
+    cotizacion_courier_simulada = models.BooleanField(default=False, editable=False)
 
     TIPOS_ENTREGA = {
         'Retiro': 'Retiro en domicilio del vendedor',
@@ -211,6 +230,10 @@ class DetallePedido(models.Model):
 # Un intento de pago todavía no es una venta
 class PagoPendiente(models.Model):
 
+    VERSION_TERMINOS = '2.0 · 2026-12-08'
+    VERSION_PRIVACIDAD = '2.0 · 2026-12-08'
+    VERSION_DESPACHO = '2.0 · 2026-12-08'
+
     ESTADOS = [
         ('PENDIENTE', 'Pendiente de pago'),
         ('CONFIRMADO', 'Pago confirmado'),
@@ -236,6 +259,25 @@ class PagoPendiente(models.Model):
         max_length=200,
         default='Consulta con tu RUT y código de seguimiento en LogisFlow.',
     )
+    comuna_despacho = models.CharField(max_length=80, blank=True, default='')
+    costo_courier_estimado = models.PositiveIntegerField(default=0)
+    cotizacion_courier_simulada = models.BooleanField(default=False)
+    version_terminos = models.CharField(
+        max_length=30,
+        default=VERSION_TERMINOS,
+        editable=False,
+    )
+    version_privacidad = models.CharField(
+        max_length=30,
+        default=VERSION_PRIVACIDAD,
+        editable=False,
+    )
+    version_despacho = models.CharField(
+        max_length=30,
+        default=VERSION_DESPACHO,
+        editable=False,
+    )
+    documentos_aceptados_en = models.DateTimeField(default=timezone.now, editable=False)
     estado = models.CharField(max_length=20, choices=ESTADOS, default='PENDIENTE')
     reserva_activa = models.BooleanField(default=False)
     reserva_expira_en = models.DateTimeField(null=True, blank=True)
@@ -246,6 +288,10 @@ class PagoPendiente(models.Model):
 
     def __str__(self):
         return f"Pago {self.referencia} ({self.estado})"
+
+    def save(self, *args, **kwargs):
+        self.nombre = normalizar_texto_inicial(self.nombre)
+        super().save(*args, **kwargs)
 
     @property
     def telefono_whatsapp(self):
@@ -352,3 +398,42 @@ class IncidenteTecnico(models.Model):
 
     def __str__(self):
         return f'Incidente #{self.pk} · {self.asunto}'
+
+
+class RegistroCalculoPrecio(models.Model):
+    producto = models.ForeignKey(
+        Producto,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='calculos_precio',
+    )
+    nombre_prenda = models.CharField(max_length=100)
+    costo_producto = models.PositiveIntegerField()
+    costo_transporte = models.PositiveIntegerField(default=0)
+    costo_empaque = models.PositiveIntegerField(default=0)
+    otros_costos = models.PositiveIntegerField(default=0)
+    comision_pago = models.DecimalField(max_digits=5, decimal_places=2, default=0)
+    margen_objetivo = models.DecimalField(max_digits=7, decimal_places=2)
+    costos_directos = models.PositiveIntegerField()
+    precio_minimo = models.PositiveIntegerField()
+    precio_recomendado = models.PositiveIntegerField()
+    ganancia_neta = models.PositiveIntegerField()
+    creado_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='calculos_precio_realizados',
+    )
+    creado_en = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-creado_en']
+
+    def __str__(self):
+        return f'{self.nombre_prenda} · ${self.precio_recomendado}'
+
+    def save(self, *args, **kwargs):
+        self.nombre_prenda = normalizar_texto_inicial(self.nombre_prenda)
+        super().save(*args, **kwargs)

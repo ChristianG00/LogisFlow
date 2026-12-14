@@ -1,4 +1,5 @@
 <!DOCTYPE html>
+{% load formato_pesos %}
 <html lang="es">
 <head>
     <meta charset="UTF-8">
@@ -6,12 +7,12 @@
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css">
     <style>
-        body { background: radial-gradient(circle at top right, #fbe2ee 0, transparent 30rem), #fcf7fa; min-height: 100vh; }
-        .success-card { border: none; border-radius: 20px; text-align: center; max-width: 560px; width: 100%; }
+        body { background: #fbf9f8; min-height: 100vh; }
+        .success-card { border: 1px solid #efdde5; border-radius: 18px; box-shadow: 0 14px 30px rgba(38,36,42,.08) !important; text-align: center; max-width: 560px; width: 100%; }
         .icon-box { width: 100px; height: 100px; background-color: #d1e7dd; color: #198754; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 4rem; margin: 0 auto 20px; }
-        .text-primary { color: #b4487a !important; }
-        .btn-outline-primary { --bs-btn-color: #b4487a; --bs-btn-border-color: #b4487a; --bs-btn-hover-bg: #b4487a; --bs-btn-hover-border-color: #b4487a; }
-        .tracking-code { color: #b4487a; background: #fff2f7; border: 1px dashed #d98aad; border-radius: 14px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: .08em; }
+        .text-primary { color: #a8386d !important; }
+        .btn-outline-primary { --bs-btn-color: #a8386d; --bs-btn-border-color: #a8386d; --bs-btn-hover-bg: #a8386d; --bs-btn-hover-border-color: #a8386d; }
+        .tracking-code { color: #a8386d; background: #fff6f8; border: 1px dashed #c98ba7; border-radius: 12px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: .08em; }
     </style>
 </head>
 <body>
@@ -23,25 +24,28 @@
                 <i class="bi bi-check-lg"></i>
             </div>
 
-            <h2 class="fw-bold text-dark mb-2">¡Gracias por tu compra, {{ pedido.cliente.nombre|slice:":15" }}!</h2>
+            <h2 class="fw-bold text-dark mb-2">¡Gracias por tu compra, {{ pedido.cliente.nombre|capfirst|slice:":15" }}!</h2>
             <p class="text-muted mb-4">Hemos recibido tu orden correctamente y ya estamos preparándola.</p>
 
-            <div class="bg-light rounded-4 p-4 mb-4 border">
-                <p class="mb-1 text-muted">Tu número de ticket es:</p>
-                <h1 class="text-primary fw-bold mb-0">#{{ pedido.id }}</h1>
-            </div>
-
             <div class="tracking-code p-3 mb-4">
-                <span class="d-block small fw-bold text-uppercase mb-1">Código para rastrear tu pedido</span>
+                <span class="d-block small fw-bold text-uppercase mb-1">Código para rastrear la compra</span>
                 <strong class="fs-4">{{ pedido.codigo_seguimiento }}</strong>
                 <small class="d-block text-muted mt-2" style="letter-spacing: normal;">Guárdalo: para consultar este pedido necesitarás este código junto con tu RUT.</small>
             </div>
+
+            {% if pedido.codigo_courier %}
+                <div class="text-start border rounded-4 p-3 mb-4" style="background:#fff9fb; border-color:#efd6e1!important;">
+                    <p class="small text-uppercase text-muted fw-bold mb-1">Código de despacho</p>
+                    <strong class="d-block" style="color:#a8386d; letter-spacing:.05em;">{{ pedido.codigo_courier }}</strong>
+                    <small class="d-block text-muted mt-2">Vinculado al código {{ pedido.codigo_seguimiento }} para consultar el avance del despacho.</small>
+                </div>
+            {% endif %}
 
             <div class="text-start border rounded-4 p-3 mb-4 bg-white">
                 <p class="small text-uppercase text-muted fw-bold mb-2">Entrega y seguimiento</p>
                 <p class="mb-1"><strong>{{ pedido.get_tipo_entrega_display }}</strong></p>
                 <p class="small mb-1"><strong>Plazo estimado:</strong> {{ pedido.plazo_entrega }}</p>
-                {% if pedido.tipo_entrega == 'Delivery' and not pedido.costo_despacho %}<p class="small mb-1"><strong>Flete Starken:</strong> por pagar directamente al recibir el despacho</p>{% endif %}
+                {% if pedido.tipo_entrega == 'Delivery' and pedido.cotizacion_courier_simulada %}<p class="small mb-1"><strong>Flete Starken estimado:</strong> ${{ pedido.costo_courier_estimado|pesos }} por pagar directamente al recibir el despacho</p>{% elif pedido.tipo_entrega == 'Delivery' and not pedido.costo_despacho %}<p class="small mb-1"><strong>Flete Starken:</strong> por pagar directamente al recibir el despacho</p>{% endif %}
                 <p class="small text-muted mb-0">{{ pedido.mecanismo_seguimiento }}</p>
             </div>
 

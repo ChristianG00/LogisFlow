@@ -1,4 +1,5 @@
 <!DOCTYPE html>
+{% load formato_pesos %}
 <html lang="es">
 
 <head>
@@ -7,54 +8,57 @@
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css">
     <style>
-        body { background: radial-gradient(circle at top right, #fbe2ee 0, transparent 30rem), #fcf7fa; color: #34233d; }
-        .style-nav { background: #34233d; }
+        :root { --ink:#392738; --brand:#c4447b; --brand-dark:#a52f62; --line:#efe1e7; }
+        body { background: #fbf9f8; color: var(--ink); }
+        .outfit-shell { max-width: 1180px; }
+        .outfit-intro { max-width: 720px; }
+        .outfit-eyebrow { color: var(--brand); font-size: .72rem; font-weight: 800; letter-spacing: .08em; }
+        .outfit-intro h1 { font-size: clamp(2rem, 4vw, 3.25rem); font-weight: 800; letter-spacing: -.055em; }
+        .outfit-filter { border: 1px solid var(--line); border-radius: 14px; background: #fff; box-shadow: none; }
+        .outfit-filter .form-label { color: #715b68; font-size: .7rem; letter-spacing: .08em; }
+        .outfit-filter .form-control, .outfit-filter .form-select, .outfit-filter .input-group-text { min-height: 44px; border-color: #e3d4dc; background: #fff; }
 
         .outfit-card {
-            border-radius: 15px;
-            transition: transform 0.3s;
-            border: 2px solid #e9ecef;
+            border-radius: 18px;
+            transition: box-shadow .2s ease, border-color .2s ease;
+            border: 1px solid var(--line);
         }
 
         .outfit-card:hover {
-            transform: translateY(-5px);
-            border-color: #d98aad;
-            box-shadow: 0 10px 20px rgba(75, 36, 64, 0.12);
+            transform: none;
+            border-color: #e0a8c0;
+            box-shadow: 0 10px 22px rgba(94,48,70,.08);
         }
 
         .prenda-img {
             width: 100%;
             height: 180px;
             object-fit: cover;
-            border-radius: 10px;
+            border-radius: 8px;
         }
-        .btn-primary { --bs-btn-bg: #b4487a; --bs-btn-border-color: #b4487a; --bs-btn-hover-bg: #93365f; --bs-btn-hover-border-color: #93365f; }
-        .text-primary { color: #b4487a !important; }
+        .outfit-card .card-footer { border-top: 1px solid #f1e6ea !important; }
+        .outfit-card .badge.bg-warning { background: #fff0b8 !important; color: #725500 !important; box-shadow: none !important; }
+        .btn-primary { --bs-btn-bg: #c4447b; --bs-btn-border-color: #c4447b; --bs-btn-hover-bg: #a52f62; --bs-btn-hover-border-color: #a52f62; }
+        .text-primary { color: #c4447b !important; }
     </style>
 </head>
 
 <body>
 
-    <nav class="navbar navbar-dark style-nav shadow-sm">
-        <div class="container">
-            <a class="navbar-brand fw-bold" href="{% url 'catalogo' %}"><i class="bi bi-shop me-2"></i>LogisFlow</a>
-            <span class="navbar-text text-white-50 d-none d-md-inline"><i class="bi bi-magic me-1"></i> Asesor de outfits</span>
-            <a class="btn btn-sm btn-outline-light rounded-pill" href="{% url 'catalogo' %}"><i class="bi bi-arrow-left me-1"></i>Volver a la tienda</a>
-        </div>
-    </nav>
+    {% include "partials/header.html" %}
 
-    <div class="container py-5">
-        <div class="row justify-content-center mb-5">
-            <div class="col-lg-10 text-center">
-                <h2 class="fw-bold">Descubre tu Outfit Ideal</h2>
-                <p class="text-muted">Ingresa tus preferencias y recibe sugerencias algorítmicas explicables con disponibilidad real para tu talla. No son una decisión obligatoria ni un resultado objetivo.</p>
-
-                <div class="card shadow-sm border-0 rounded-4 mt-4">
-                    <div class="card-body p-4">
+    <main class="container outfit-shell py-4 py-lg-5">
+        <header class="outfit-intro mb-4">
+            <p class="outfit-eyebrow mb-2">Recomendador de outfits</p>
+            <h1 class="mb-2">Combina prendas disponibles para ti.</h1>
+            <p class="text-secondary mb-0">Selecciona tus preferencias y revisa combinaciones según talla, presupuesto, temporada y stock disponible. La decisión siempre es tuya.</p>
+        </header>
+        <section class="outfit-filter mb-5">
+                    <div class="p-4">
                         <form method="GET" action="{% url 'recomendador' %}">
                             <div class="row g-3 align-items-center">
                                 <div class="col-md-3">
-                                    <label class="form-label fw-bold text-secondary small">PRESUPUESTO MÁX</label>
+                                    <label class="form-label fw-bold text-secondary small">Presupuesto máximo</label>
                                     <div class="input-group">
                                         <span class="input-group-text bg-white">$</span>
                                         {{ form.presupuesto }}
@@ -62,17 +66,17 @@
                                     {% if form.presupuesto.errors %}<small class="text-danger">{{ form.presupuesto.errors|striptags }}</small>{% endif %}
                                 </div>
                                 <div class="col-md-2">
-                                    <label class="form-label fw-bold text-secondary small">TALLA</label>
+                                    <label class="form-label fw-bold text-secondary small">Talla</label>
                                     {{ form.talla }}
                                     {% if form.talla.errors %}<small class="text-danger">{{ form.talla.errors|striptags }}</small>{% endif %}
                                 </div>
                                 <div class="col-md-3">
-                                    <label class="form-label fw-bold text-secondary small">ESTILO</label>
+                                    <label class="form-label fw-bold text-secondary small">Estilo</label>
                                     {{ form.estilo }}
                                     {% if form.estilo.errors %}<small class="text-danger">{{ form.estilo.errors|striptags }}</small>{% endif %}
                                 </div>
                                 <div class="col-md-4">
-                                    <label class="form-label fw-bold text-secondary small">TEMPORADA</label>
+                                    <label class="form-label fw-bold text-secondary small">Temporada</label>
                                     <div class="input-group">
                                         {{ form.temporada }}
                                         <button type="submit" class="btn btn-primary fw-bold"><i class="bi bi-magic"></i> Armar</button>
@@ -82,9 +86,7 @@
                             </div>
                         </form>
                     </div>
-                </div>
-            </div>
-        </div>
+        </section>
 
         {% if error %}
         <div class="alert alert-warning text-center rounded-3 shadow-sm border-0 py-3 mx-auto" style="max-width: 600px;" role="alert">
@@ -99,14 +101,14 @@
         {% endif %}
 
         {% if combos %}
-        <h4 class="fw-bold mb-4 border-bottom pb-2">Outfits recomendados <span class="badge bg-success ms-2">Top 3</span></h4>
+        <div class="d-flex flex-wrap align-items-end justify-content-between gap-2 border-bottom pb-3 mb-4"><div><p class="outfit-eyebrow mb-1">Resultados</p><h2 class="h3 fw-bold mb-0">Outfits recomendados</h2></div><span class="small text-secondary">Hasta tres combinaciones según tus filtros</span></div>
         <div class="row g-4">
             {% for combo in combos %}
             <div class="col-lg-4 col-md-6">
                 <div class="card outfit-card h-100 bg-white shadow-sm position-relative">
 
-                    <span class="badge bg-warning text-dark position-absolute top-0 start-0 m-3 fs-6 rounded-pill z-1 shadow-sm">
-                        <i class="bi bi-star-fill me-1"></i> {{ combo.puntaje }} Pts.
+                    <span class="badge bg-warning text-dark position-absolute top-0 start-0 m-3 rounded-pill z-1 shadow-sm">
+                        <i class="bi bi-star-fill me-1"></i> Sugerencia
                     </span>
 
                     <div class="card-body p-4 text-center mt-3">
@@ -114,15 +116,15 @@
                             {% for prenda in combo.productos %}
                             <div class="col-5">
                                 {% if prenda.imagen %}
-                                <img src="{{ prenda.imagen.url }}" class="prenda-img shadow-sm" alt="{{ prenda.nombre }}">
+                                <img src="{{ prenda.imagen.url }}" class="prenda-img shadow-sm" alt="{{ prenda.nombre|capfirst }}">
                                 {% else %}
                                 <div class="bg-light d-flex align-items-center justify-content-center prenda-img text-muted border">
                                     <i class="bi bi-image fs-1"></i>
                                 </div>
                                 {% endif %}
                                 <div class="mt-2">
-                                    <span class="d-block fw-bold small text-truncate" title="{{ prenda.nombre }}">{{ prenda.nombre }}</span>
-                                    <span class="text-success fw-bold small">${{ prenda.precio }}</span>
+                                    <span class="d-block fw-bold small text-truncate" title="{{ prenda.nombre|capfirst }}">{{ prenda.nombre|capfirst }}</span>
+                                    <span class="text-success fw-bold small">${{ prenda.precio|pesos }}</span>
                                     <span class="d-block text-muted small">Talla {{ prenda.talla_recomendada }} · {{ prenda.stock_recomendado }} disponibles</span>
                                 </div>
                             </div>
@@ -131,12 +133,12 @@
                         </div>
                         <hr class="text-muted">
                         <div class="d-flex justify-content-between align-items-center mb-3">
-                            <span class="text-muted small fw-bold text-uppercase">Costo Total:</span>
-                            <span class="fs-4 fw-bold text-dark">${{ combo.total }}</span>
+                            <span class="text-muted small fw-bold">Total de las prendas</span>
+                            <span class="fs-4 fw-bold text-dark">${{ combo.total|pesos }}</span>
                         </div>
                         <div class="d-flex justify-content-between align-items-center bg-light p-2 rounded">
                             <span class="text-secondary small"><i class="bi bi-wallet2 me-1"></i> Te sobrarán:</span>
-                            <span class="text-success fw-bold small">${{ combo.sobrante }}</span>
+                            <span class="text-success fw-bold small">${{ combo.sobrante|pesos }}</span>
                         </div>
                         <div class="mt-3 text-start">
                             {% for razon in combo.razones %}
@@ -159,7 +161,7 @@
         </div>
         {% endif %}
 
-    </div>
+    </main>
 
     {% include "partials/footer.html" %}
 </body>

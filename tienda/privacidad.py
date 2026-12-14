@@ -8,7 +8,7 @@ from django.utils import timezone
 from .models import Cliente, PagoPendiente
 
 
-# Las compras confirmadas se conservan seis años; los pagos sin compra, 30 días
+# Las compras confirmadas se conservan seis años los pagos sin compra 30 días
 RETENCION_PEDIDOS_DIAS = 6 * 365
 RETENCION_PAGOS_NO_CONFIRMADOS_DIAS = 30
 ESTADOS_PAGO_SIN_COMPRA = ('EXPIRADO', 'CANCELADO', 'SIN_STOCK')

@@ -1,4 +1,5 @@
 <!DOCTYPE html>
+{% load formato_pesos %}
 <html lang="es">
 <head>
     <meta charset="UTF-8">
@@ -7,17 +8,20 @@
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css">
     <style>
-        :root { --ink: #34233d; --brand: #b4487a; --brand-dark: #93365f; --muted: #756b7d; }
-        body { min-height: 100vh; color: var(--ink); background: radial-gradient(circle at 94% 4%, #f9d9e7 0, transparent 27rem), #fcf7fa; }
+        :root { --ink: #392738; --brand: #c4447b; --brand-dark: #a52f62; --muted: #75636f; }
+        body { min-height: 100vh; color: var(--ink); background: #fbf9f8; }
         .shell { max-width: 1180px; }
-        .account-nav { background: rgba(255,255,255,.9); border-bottom: 1px solid #ebe4e9; backdrop-filter: blur(12px); }
-        .hero { position: relative; overflow: hidden; color: #fff; border-radius: 26px; background: linear-gradient(125deg, #34233d, #77405f 62%, #b4487a); }
-        .hero::after { content: ''; position: absolute; width: 250px; height: 250px; right: -85px; bottom: -130px; border: 48px solid rgba(255,255,255,.1); border-radius: 50%; }
+        .account-nav { background: #fff; border-bottom: 1px solid #efdde5; }
+        .hero { position: relative; overflow: hidden; color: var(--ink); border: 1px solid #eddbe3; border-left: 4px solid var(--brand); border-radius: 14px; background: #fff; }
+        .hero::after { display: none; }
         .hero-content { position: relative; z-index: 1; }
-        .verified-badge { display: inline-flex; align-items: center; gap: .4rem; padding: .42rem .7rem; border: 1px solid rgba(255,255,255,.26); border-radius: 999px; background: rgba(255,255,255,.1); font-size: .75rem; font-weight: 800; letter-spacing: .04em; }
-        .stat-card, .panel-card { border: 1px solid #eee6eb; border-radius: 18px; background: #fff; box-shadow: 0 10px 28px rgba(75,36,64,.06); }
+        .hero .text-white-50 { color: #75636f !important; }
+        .verified-badge { display: inline-flex; align-items: center; gap: .4rem; padding: .42rem .7rem; border: 1px solid #eccfdb; border-radius: 999px; background: #fff5f8; color: var(--brand-dark); font-size: .75rem; font-weight: 800; letter-spacing: .04em; }
+        .stat-card, .panel-card { border: 1px solid #eee3e7; border-radius: 14px; background: #fff; box-shadow: none; }
         .stat-card { height: 100%; padding: 1.15rem; }
-        .stat-icon { width: 42px; height: 42px; display: inline-flex; align-items: center; justify-content: center; border-radius: 13px; color: var(--brand); background: #fbe6ef; font-size: 1.1rem; }
+        .account-action { color: inherit; text-decoration: none; transition: border-color .18s ease, background .18s ease, transform .18s ease; }
+        .account-action:hover { border-color: #df9ab7; background: #fff8fa; color: inherit; transform: translateY(-1px); }
+        .stat-icon { width: 42px; height: 42px; display: inline-flex; align-items: center; justify-content: center; border-radius: 10px; color: var(--brand); background: #fff0f5; font-size: 1.1rem; }
         .eyebrow { color: var(--brand); font-size: .72rem; font-weight: 800; letter-spacing: .1em; }
         .panel-card { overflow: hidden; }
         .panel-heading { border-bottom: 1px solid #f0e9ed; }
@@ -25,12 +29,12 @@
         .identity-list { margin: 0; }
         .identity-row { display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: .75rem; padding: .9rem 0; }
         .identity-row + .identity-row { border-top: 1px solid #f0e9ed; }
-        .identity-icon { width: 34px; height: 34px; display: inline-flex; align-items: center; justify-content: center; border-radius: 10px; color: #946077; background: #faf1f5; }
+        .identity-icon { width: 34px; height: 34px; display: inline-flex; align-items: center; justify-content: center; border-radius: 8px; color: #946077; background: #fff2f6; }
         .identity-label { display: block; color: var(--muted); font-size: .68rem; font-weight: 800; letter-spacing: .08em; }
         .identity-value { display: block; overflow-wrap: anywhere; font-size: .94rem; font-weight: 650; }
-        .order-card { border: 1px solid #eee6eb; border-radius: 15px; background: #fff; }
+        .order-card { border: 1px solid #f0e5e9; border-radius: 10px; background: #fff; }
         .order-card + .order-card { margin-top: .85rem; }
-        .tracking-code { display: inline-flex; padding: .32rem .55rem; border-radius: 8px; color: #743252; background: #fbe6ef; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .77rem; font-weight: 800; letter-spacing: .04em; }
+        .tracking-code { display: inline-flex; padding: .32rem .55rem; border-radius: 7px; color: #743252; background: #fff0f5; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .77rem; font-weight: 800; letter-spacing: .04em; }
         .status { display: inline-flex; align-items: center; gap: .35rem; padding: .36rem .65rem; border-radius: 999px; color: #21654e; background: #e2f6ed; font-size: .75rem; font-weight: 800; }
         .order-meta { color: var(--muted); font-size: .84rem; }
         .order-items { color: #5f5566; border-top: 1px solid #f2edf0; font-size: .85rem; }
@@ -38,11 +42,12 @@
         .privacy-state { color: #8f315f; background: #fbe6ef; border-radius: 999px; padding: .28rem .52rem; font-size: .68rem; font-weight: 800; }
         .support-answer { color: #456656; background: #f3fbf6; border: 1px solid #d8eadf; border-radius: 11px; }
         .empty-state { padding: 2.75rem 1.5rem; text-align: center; color: var(--muted); }
-        .empty-icon { width: 62px; height: 62px; display: flex; align-items: center; justify-content: center; margin: 0 auto 1rem; border-radius: 18px; color: var(--brand); background: #fbe6ef; font-size: 1.75rem; }
-        .btn-primary { --bs-btn-bg: #b4487a; --bs-btn-border-color: #b4487a; --bs-btn-hover-bg: #93365f; --bs-btn-hover-border-color: #93365f; --bs-btn-active-bg: #7a294e; --bs-btn-active-border-color: #7a294e; }
+        .empty-icon { width: 62px; height: 62px; display: flex; align-items: center; justify-content: center; margin: 0 auto 1rem; border-radius: 12px; color: var(--brand); background: #fff0f5; font-size: 1.75rem; }
+        .btn-primary { --bs-btn-bg: #c4447b; --bs-btn-border-color: #c4447b; --bs-btn-hover-bg: #a52f62; --bs-btn-hover-border-color: #a52f62; --bs-btn-active-bg: #88254f; --bs-btn-active-border-color: #88254f; }
+        .btn-outline-primary { --bs-btn-color: #c4447b; --bs-btn-border-color: #c4447b; --bs-btn-hover-bg: #c4447b; --bs-btn-hover-border-color: #c4447b; }
         .text-primary { color: var(--brand) !important; }
         @media (max-width: 767px) {
-            .hero { border-radius: 0 0 24px 24px; margin-left: -12px; margin-right: -12px; }
+            .hero { border-radius: 0; margin-left: -12px; margin-right: -12px; }
             .identity-row { grid-template-columns: 30px minmax(0, 1fr); }
         }
     </style>
@@ -65,19 +70,19 @@
             <div class="hero-content d-flex flex-column flex-lg-row align-items-lg-end justify-content-between gap-4">
                 <div>
                     <span class="verified-badge"><i class="bi bi-shield-check"></i>CUENTA CLIENTE</span>
-                    <h1 class="display-6 fw-bold mt-3 mb-2">Hola, {{ cliente.nombre }}</h1>
-                    <p class="text-white-50 mb-0">Consulta tus pedidos, datos protegidos y ayuda desde un mismo lugar.</p>
+                    <h1 class="display-6 fw-bold mt-3 mb-2">Hola, {{ cliente.nombre|capfirst }}</h1>
+                    <p class="text-white-50 mb-0">Revisa tus pedidos, administra una dirección para futuros despachos y solicita ayuda cuando la necesites.</p>
                 </div>
                 <div class="d-flex flex-wrap gap-2">
                     <a href="{% url 'seguimiento' %}" class="btn btn-light rounded-pill px-3 fw-semibold"><i class="bi bi-truck me-1"></i>Rastrear pedido</a>
-                    <a href="{% url 'catalogo' %}" class="btn btn-outline-light rounded-pill px-3"><i class="bi bi-shop me-1"></i>Ir a la tienda</a>
+                    <a href="{% url 'catalogo' %}" class="btn btn-outline-primary rounded-pill px-3"><i class="bi bi-arrow-left me-1"></i>Volver a la tienda</a>
                 </div>
             </div>
         </section>
 
         <section class="row g-3 mb-4" aria-label="Resumen de cuenta">
-            <div class="col-md-4"><article class="stat-card d-flex gap-3 align-items-center"><span class="stat-icon"><i class="bi bi-bag-check"></i></span><div><span class="eyebrow d-block mb-1">PEDIDOS</span><strong class="fs-4">{{ pedidos|length }}</strong><small class="d-block text-secondary">registrados en tu cuenta</small></div></article></div>
-            <div class="col-md-4"><article class="stat-card d-flex gap-3 align-items-center"><span class="stat-icon"><i class="bi bi-person-lock"></i></span><div><span class="eyebrow d-block mb-1">DATOS</span><strong class="d-block">Protegidos</strong><small class="d-block text-secondary">sin edición directa</small></div></article></div>
+            <div class="col-md-4"><article class="stat-card d-flex gap-3 align-items-center"><span class="stat-icon"><i class="bi bi-bag-check"></i></span><div><span class="eyebrow d-block mb-1">PEDIDOS</span><strong class="fs-4">{{ pedidos|length }}</strong><small class="d-block text-secondary">registrados en esta cuenta</small></div></article></div>
+            <div class="col-md-4"><a class="stat-card account-action d-flex gap-3 align-items-center" href="#direccion-predeterminada"><span class="stat-icon"><i class="bi bi-geo-alt"></i></span><div><span class="eyebrow d-block mb-1">DIRECCIÓN</span><strong class="d-block">{% if cliente.direccion %}Guardada{% else %}Sin guardar{% endif %}</strong><small class="d-block text-secondary">{% if cliente.direccion %}Editar para futuros despachos{% else %}Agrega una para futuros despachos{% endif %}</small></div></a></div>
             <div class="col-md-4"><article class="stat-card d-flex gap-3 align-items-center"><span class="stat-icon"><i class="bi bi-chat-heart"></i></span><div><span class="eyebrow d-block mb-1">SOPORTE</span><strong class="fs-4">{{ solicitudes|length }}</strong><small class="d-block text-secondary">consultas recientes</small></div></article></div>
         </section>
 
@@ -88,12 +93,12 @@
                     <div class="p-3 p-md-4">
                         {% for pedido in pedidos %}
                             <article class="order-card p-3 p-lg-4">
-                                <div class="d-flex flex-wrap justify-content-between align-items-start gap-3"><div><span class="tracking-code">{{ pedido.codigo_seguimiento }}</span><h3 class="h6 fw-bold mt-2 mb-1">Pedido del {{ pedido.fecha|date:"d/m/Y" }}</h3><p class="order-meta mb-0"><i class="bi bi-truck me-1"></i>{{ pedido.get_tipo_entrega_display }} · Despacho: {% if pedido.tipo_entrega == 'Delivery' and not pedido.costo_despacho %}flete Starken por pagar{% elif pedido.costo_despacho %}${{ pedido.costo_despacho }}{% else %}sin cargo{% endif %}</p></div><span class="status"><i class="bi bi-circle-fill" style="font-size:.4rem"></i>{{ pedido.estado }}</span></div>
-                                <div class="order-items mt-3 pt-3">{% for detalle in pedido.detallepedido_set.all %}{% if detalle.variante_id %}{{ detalle.variante.producto.nombre }} · talla {{ detalle.variante.talla }} · {{ detalle.cantidad }} un.{% if not forloop.last %}<br>{% endif %}{% endif %}{% endfor %}</div>
+                                <div class="d-flex flex-wrap justify-content-between align-items-start gap-3"><div><span class="tracking-code">{{ pedido.codigo_seguimiento }}</span><h3 class="h6 fw-bold mt-2 mb-1">Pedido del {{ pedido.fecha|date:"d/m/Y" }}</h3><p class="order-meta mb-0"><i class="bi bi-truck me-1"></i>{{ pedido.get_tipo_entrega_display }} · Despacho: {% if pedido.tipo_entrega == 'Delivery' and not pedido.costo_despacho %}flete Starken por pagar{% elif pedido.costo_despacho %}${{ pedido.costo_despacho|pesos }}{% else %}sin cargo{% endif %}</p></div><span class="status"><i class="bi bi-circle-fill" style="font-size:.4rem"></i>{{ pedido.estado }}</span></div>
+                                <div class="order-items mt-3 pt-3">{% for detalle in pedido.detallepedido_set.all %}{% if detalle.variante_id %}{{ detalle.variante.producto.nombre|capfirst }} · talla {{ detalle.variante.talla }} · {{ detalle.cantidad }} un.{% if not forloop.last %}<br>{% endif %}{% endif %}{% endfor %}</div>
                                 <p class="order-meta mb-0 mt-3"><i class="bi bi-calendar2-check me-1"></i>{{ pedido.plazo_entrega }}</p>
                             </article>
                         {% empty %}
-                            <div class="empty-state"><div class="empty-icon"><i class="bi bi-bag-heart"></i></div><h3 class="h5 fw-bold text-dark">Aún no tienes pedidos</h3><p class="mb-3">Cuando realices una compra confirmada aparecerá aquí con su código de seguimiento.</p><a href="{% url 'catalogo' %}" class="btn btn-primary rounded-pill px-4">Ver colección</a></div>
+                            <div class="empty-state"><div class="empty-icon"><i class="bi bi-bag-heart"></i></div><h3 class="h5 fw-bold text-dark">Aún no hay pedidos</h3><p class="mb-3">Cuando se confirme una compra, aparecerá aquí con su código de seguimiento.</p><a href="{% url 'catalogo' %}" class="btn btn-primary rounded-pill px-4">Ver colección</a></div>
                         {% endfor %}
                     </div>
                 </section>
@@ -103,22 +108,22 @@
                 <section class="panel-card mb-4">
                     <div class="panel-heading p-4 d-flex align-items-center justify-content-between gap-2"><div><p class="eyebrow mb-1">IDENTIDAD Y CONTACTO</p><h2 class="h4 fw-bold mb-0">Datos de la cuenta</h2></div><i class="bi bi-lock-fill fs-5 text-primary"></i></div>
                     <div class="p-4">
-                        <div class="readonly-note p-3 small mb-3"><i class="bi bi-shield-lock me-1"></i>RUT, nombre, correo y teléfono no se modifican directamente para proteger tu identidad y tus compras.</div>
+                        <div class="readonly-note p-3 small mb-3"><i class="bi bi-shield-lock me-1"></i>Los cambios de RUT, nombre, correo y teléfono se revisan antes de aplicarse para proteger la identidad y las compras asociadas.</div>
                         <dl class="identity-list">
-                            <div class="identity-row"><dt class="identity-icon"><i class="bi bi-person"></i></dt><dd class="mb-0"><span class="identity-label">NOMBRE</span><span class="identity-value">{{ cliente.nombre }}</span></dd></div>
+                            <div class="identity-row"><dt class="identity-icon"><i class="bi bi-person"></i></dt><dd class="mb-0"><span class="identity-label">NOMBRE</span><span class="identity-value">{{ cliente.nombre|capfirst }}</span></dd></div>
                             <div class="identity-row"><dt class="identity-icon"><i class="bi bi-card-text"></i></dt><dd class="mb-0"><span class="identity-label">RUT VERIFICADO</span><span class="identity-value">{{ cliente.rut }}</span></dd></div>
                             <div class="identity-row"><dt class="identity-icon"><i class="bi bi-envelope"></i></dt><dd class="mb-0"><span class="identity-label">CORREO</span><span class="identity-value">{{ cliente.email|default:"No registrado" }}</span></dd></div>
                             <div class="identity-row"><dt class="identity-icon"><i class="bi bi-phone"></i></dt><dd class="mb-0"><span class="identity-label">TELÉFONO</span><span class="identity-value">{{ cliente.telefono|default:"No registrado" }}</span></dd></div>
                         </dl>
-                        <div class="border-top pt-3 mt-3"><span class="identity-label mb-2">DIRECCIÓN PREDETERMINADA PARA DESPACHO</span>{% if cliente.direccion %}<p class="identity-value mb-2"><i class="bi bi-geo-alt me-1 text-primary"></i>{{ cliente.direccion }}</p>{% else %}<p class="small text-secondary mb-2">Aún no tienes una dirección predeterminada.</p>{% endif %}<p class="small text-secondary mb-3">Puedes usar otra dirección en cada compra sin cambiar esta información.</p><details{% if direccion_form.direccion.errors or not cliente.direccion %} open{% endif %}><summary class="btn btn-outline-primary btn-sm rounded-pill"><i class="bi bi-pencil-square me-1"></i>{% if cliente.direccion %}Editar dirección{% else %}Agregar dirección{% endif %}</summary><form method="post" action="{% url 'actualizar_direccion_cliente' %}" class="mt-3">{% csrf_token %}<label class="form-label visually-hidden" for="{{ direccion_form.direccion.id_for_label }}">Dirección predeterminada para despacho</label>{{ direccion_form.direccion }}{% if direccion_form.direccion.errors %}<div class="text-danger small mt-1">{{ direccion_form.direccion.errors|striptags }}</div>{% endif %}<button type="submit" class="btn btn-outline-primary btn-sm rounded-pill mt-2"><i class="bi bi-check2 me-1"></i>Guardar dirección predeterminada</button></form></details></div>
+                        <div id="direccion-predeterminada" class="border-top pt-3 mt-3"><span class="identity-label mb-2">DIRECCIÓN PREDETERMINADA PARA DESPACHO</span>{% if cliente.direccion %}<p class="identity-value mb-2"><i class="bi bi-geo-alt me-1 text-primary"></i>{{ cliente.direccion }}</p>{% else %}<p class="small text-secondary mb-2">Aún no hay una dirección predeterminada.</p>{% endif %}<p class="small text-secondary mb-3">En cada compra puede indicarse otra dirección sin cambiar este dato.</p><details{% if direccion_form.direccion.errors or not cliente.direccion %} open{% endif %}><summary class="btn btn-outline-primary btn-sm rounded-pill"><i class="bi bi-pencil-square me-1"></i>{% if cliente.direccion %}Editar dirección{% else %}Agregar dirección{% endif %}</summary><form method="post" action="{% url 'actualizar_direccion_cliente' %}" class="mt-3">{% csrf_token %}<label class="form-label visually-hidden" for="{{ direccion_form.direccion.id_for_label }}">Dirección predeterminada para despacho</label>{{ direccion_form.direccion }}{% if direccion_form.direccion.errors %}<div class="text-danger small mt-1">{{ direccion_form.direccion.errors|striptags }}</div>{% endif %}<button type="submit" class="btn btn-outline-primary btn-sm rounded-pill mt-2"><i class="bi bi-check2 me-1"></i>Guardar dirección predeterminada</button></form></details></div>
                         <a href="{% url 'solicitar_privacidad' %}?tipo=CUENTA" class="btn btn-link btn-sm text-decoration-none px-0 mt-3"><i class="bi bi-pencil-square me-1"></i>Solicitar ayuda con identidad o contacto</a>
                     </div>
                 </section>
 
                 <section class="panel-card">
                     <div class="panel-heading p-4"><p class="eyebrow mb-1">AYUDA Y DATOS</p><h2 class="h4 fw-bold mb-0">Soporte centralizado</h2></div>
-                    <div class="p-4"><p class="small text-secondary">Descarga un resumen claro de tus datos o registra una consulta sobre cuenta, pedido o despacho. Los cambios sensibles se revisan antes de aplicarse.</p><div class="d-grid gap-2"><a href="{% url 'descargar_resumen_mis_datos' %}" class="btn btn-primary rounded-pill"><i class="bi bi-file-earmark-pdf me-1"></i>Descargar resumen de mis datos</a><a href="{% url 'descargar_mis_datos' %}" class="btn btn-outline-secondary rounded-pill"><i class="bi bi-code-square me-1"></i>Archivo técnico JSON</a><a href="{% url 'solicitar_privacidad' %}" class="btn btn-outline-primary rounded-pill"><i class="bi bi-chat-heart me-1"></i>Crear consulta de soporte</a></div>
-                        <div class="mt-4">{% for solicitud in solicitudes %}<div class="privacy-item py-3"><div class="d-flex justify-content-between align-items-center gap-2"><div><strong class="small d-block">{{ solicitud.get_tipo_display }}</strong><small class="text-secondary">{{ solicitud.creado_en|date:"d/m/Y" }} · {{ solicitud.codigo_consulta }}</small></div><span class="privacy-state">{{ solicitud.get_estado_display }}</span></div>{% if solicitud.respuesta %}<div class="support-answer small p-2 mt-2"><strong class="d-block mb-1"><i class="bi bi-chat-left-text me-1"></i>Respuesta de LogisFlow</strong>{{ solicitud.respuesta }}</div>{% endif %}</div>{% empty %}<p class="small text-secondary mb-0">Aún no tienes consultas registradas.</p>{% endfor %}</div>
+                    <div class="p-4"><p class="small text-secondary">Desde este espacio se descarga un resumen de los datos registrados o se ingresa una consulta sobre cuenta, pedido o despacho. Las solicitudes sensibles se revisan antes de aplicarse.</p><div class="d-grid gap-2"><a href="{% url 'descargar_resumen_mis_datos' %}" class="btn btn-primary rounded-pill"><i class="bi bi-file-earmark-pdf me-1"></i>Descargar resumen de datos</a><a href="{% url 'solicitar_privacidad' %}" class="btn btn-outline-primary rounded-pill"><i class="bi bi-chat-heart me-1"></i>Abrir soporte e historial</a></div>
+                        <div class="mt-4">{% for solicitud in solicitudes %}<div class="privacy-item py-3"><div class="d-flex justify-content-between align-items-center gap-2"><div><strong class="small d-block">{{ solicitud.get_tipo_display }}</strong><small class="text-secondary">{{ solicitud.creado_en|date:"d/m/Y" }} · {{ solicitud.codigo_consulta }}</small></div><span class="privacy-state">{{ solicitud.estado_visible }}</span></div>{% if solicitud.respuesta %}<div class="support-answer small p-2 mt-2"><strong class="d-block mb-1"><i class="bi bi-chat-left-text me-1"></i>Respuesta de LogisFlow</strong>{{ solicitud.respuesta }}</div>{% else %}<p class="small text-secondary mt-2 mb-0">Aún no hay una respuesta escrita para esta consulta.</p>{% endif %}</div>{% empty %}<p class="small text-secondary mb-0">Aún no tienes consultas registradas.</p>{% endfor %}</div>
                         <a href="{% url 'politica_privacidad' %}" class="btn btn-link btn-sm text-decoration-none px-0 mt-3">Leer política de privacidad <i class="bi bi-arrow-up-right ms-1"></i></a>
                     </div>
                 </section>

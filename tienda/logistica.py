@@ -1,4 +1,5 @@
-# Tarifas y plazos de entrega
+import re
+import unicodedata
 
 # Tarifa adulta Red Movilidad vigente desde el 22 de febrero de 2026
 TARIFAS_METRO = {
@@ -56,6 +57,63 @@ ESTACIONES_METRO_CHOICES = [
     ),
 ]
 
+# Comunas reconocidas por el cotizador académico de courier
+COMUNAS_COURIER = (
+    'Santiago', 'Providencia', 'Ñuñoa', 'Las Condes', 'Vitacura', 'Lo Barnechea',
+    'La Reina', 'Macul', 'Peñalolén', 'La Florida', 'San Miguel', 'Estación Central',
+    'Independencia', 'Recoleta', 'Quilicura', 'Pudahuel', 'Maipú', 'Cerrillos',
+    'Quinta Normal', 'Renca', 'Conchalí', 'Huechuraba', 'Lo Prado', 'Cerro Navia',
+    'San Joaquín', 'Pedro Aguirre Cerda', 'La Cisterna', 'El Bosque', 'La Granja',
+    'San Ramón', 'La Pintana', 'Puente Alto', 'Pirque', 'San José de Maipo', 'Colina',
+    'Lampa', 'Tiltil', 'Padre Hurtado', 'Talagante', 'El Monte', 'Isla de Maipo',
+    'Melipilla', 'María Pinto', 'Curacaví', 'San Bernardo', 'Calera de Tango', 'Buin',
+    'Paine', 'Valparaíso', 'Viña del Mar', 'Quilpué', 'Villa Alemana', 'Rancagua',
+    'Machalí', 'Curicó', 'Talca', 'Chillán', 'Concepción', 'Talcahuano',
+    'San Pedro de la Paz', 'Coronel', 'Los Ángeles', 'Arica', 'Iquique', 'Calama',
+    'Antofagasta', 'Copiapó', 'Puerto Montt', 'Castro', 'Coyhaique', 'Punta Arenas',
+    'Puerto Natales', 'Porvenir',
+)
+
+
+def _clave_comuna(valor):
+    texto = unicodedata.normalize('NFD', str(valor or ''))
+    texto = ''.join(caracter for caracter in texto if unicodedata.category(caracter) != 'Mn')
+    return re.sub(r'[^A-Z]', '', texto.upper())
+
+
+COMUNAS_COURIER_POR_CLAVE = {
+    _clave_comuna(comuna): comuna for comuna in COMUNAS_COURIER
+}
+
+
+def comuna_courier_desde_direccion(direccion):
+    # Obtiene la comuna desde una dirección completa escrita como calle, número y comuna
+    direccion_limpia = ' '.join(str(direccion or '').split())
+    if len(direccion_limpia) < 10 or not re.search(r'\d', direccion_limpia):
+        raise ValueError('Ingresa calle, número y comuna para generar la cotización.')
+
+    for segmento in reversed(re.split(r'[,;]+', direccion_limpia)):
+        comuna = COMUNAS_COURIER_POR_CLAVE.get(_clave_comuna(segmento))
+        if comuna:
+            return comuna
+
+    clave_direccion = _clave_comuna(direccion_limpia)
+    for clave, comuna in sorted(
+        COMUNAS_COURIER_POR_CLAVE.items(), key=lambda item: len(item[0]), reverse=True,
+    ):
+        if clave_direccion.endswith(clave):
+            return comuna
+
+    raise ValueError('Incluye una comuna atendida al final de la dirección para generar la cotización.')
+
+
+def formatear_direccion_courier(direccion):
+    # Uniforma la dirección para guardar calle, número y comuna en un mismo valor
+    direccion_limpia = ' '.join(str(direccion or '').split())
+    comuna = comuna_courier_desde_direccion(direccion_limpia)
+    base = direccion_limpia[:-len(comuna)].strip(' ,;')
+    return f'{base}, {comuna}', comuna
+
 OPCIONES_ENTREGA = {
     'Retiro': {
         'nombre': 'Retiro en domicilio del vendedor',
@@ -74,9 +132,9 @@ OPCIONES_ENTREGA = {
         'nombre': 'Despacho a domicilio por Starken',
         'costo': 0,
         'por_pagar': True,
-        'tarifa': 'Flete Starken por pagar al recibir el despacho. No se suma a Mercado Pago.',
+        'tarifa': 'Flete estimado por pagar al recibir. No se suma a Mercado Pago.',
         'plazo': '2 a 5 días hábiles tras la confirmación del pago.',
-        'seguimiento': 'Starken calcula el flete según destino, peso y volumen. Lo pagas al recibir el despacho. Recibirás actualizaciones por WhatsApp y podrás consultar el estado con RUT y código.',
+        'seguimiento': 'La cotización se genera desde la dirección ingresada. El flete se paga al recibir el despacho y el estado se consulta con RUT y código.',
     },
 }
 
