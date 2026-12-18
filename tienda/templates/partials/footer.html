@@ -1,13 +1,70 @@
 <style>
+    @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&display=swap');
     html { min-height: 100%; }
-    body { min-height: 100vh; display: flex; flex-direction: column; }
+    body { min-height: 100vh; display: flex; flex-direction: column; font-family: 'DM Sans', 'Segoe UI', sans-serif; letter-spacing: -.005em; -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
     body > main { flex: 1 0 auto; }
+    :where(h1, h2, h3) { text-wrap: balance; }
+    ::selection { color: #fff; background: #a52f62; }
     .site-footer { margin-top: auto; flex-shrink: 0; }
+    .skip-link { position: fixed; z-index: 2000; top: -64px; left: 1rem; padding: .7rem 1rem; border-radius: 0 0 .5rem .5rem; color: #fff; background: #25242a; font-weight: 700; text-decoration: none; transition: top .15s ease; }
+    .skip-link:focus { top: 0; color: #fff; }
+    .accessibility-trigger { position: fixed; z-index: 1040; right: 1.15rem; bottom: 1.15rem; display: grid; width: 3.15rem; height: 3.15rem; place-items: center; border: 1px solid #763252; border-radius: 1rem; color: #fff; background: #70314f; box-shadow: 0 10px 26px rgba(52,35,61,.22); font-size: 1.28rem; transition: transform .18s ease, background .18s ease; }
+    .accessibility-trigger:hover { color: #fff; background: #a52f62; transform: translateY(-2px); }
+    .accessibility-trigger:focus-visible { color: #fff; }
+    .accessibility-panel { position: fixed; z-index: 1041; right: 1.15rem; bottom: 5.1rem; width: min(24.5rem, calc(100vw - 2rem)); overflow: hidden; border: 1px solid #ecd9e2; border-radius: 1.2rem; color: #34233d; background: #fff; box-shadow: 0 18px 42px rgba(52,35,61,.22); }
+    .accessibility-panel[hidden] { display: none; }
+    .accessibility-panel-header { padding: 1.1rem 1.15rem 1rem; color: #34233d; border-bottom: 1px solid #f0e3e8; background: linear-gradient(135deg, #fff7fa 0%, #fff 72%); }
+    .accessibility-panel-header p { margin: .25rem 0 0; color: #715d69; font-size: .79rem; line-height: 1.45; }
+    .accessibility-panel-body { padding: .9rem 1.15rem 1rem; }
+    .accessibility-section-title { display: block; margin: 0 0 .55rem; color: #7d5065; font-size: .7rem; font-weight: 800; letter-spacing: .09em; }
+    .font-scale-options { display: grid; grid-template-columns: repeat(3, 1fr); gap: .45rem; }
+    .font-scale-option { min-height: 3.4rem; border: 1px solid #ead9e1; border-radius: .75rem; color: #55404d; background: #fff; font-weight: 700; line-height: 1; }
+    .font-scale-option strong { display: block; margin-bottom: .22rem; color: #34233d; }
+    .font-scale-option small { color: #7c6a74; font-size: .68rem; font-weight: 600; }
+    .font-scale-option[data-font-size="normal"] strong { font-size: 1rem; }
+    .font-scale-option[data-font-size="large"] strong { font-size: 1.16rem; }
+    .font-scale-option[data-font-size="extra"] strong { font-size: 1.3rem; }
+    .font-scale-option:hover, .font-scale-option[aria-pressed="true"] { border-color: #b4487a; color: #8d315b; background: #fff0f5; }
+    .accessibility-options { display: grid; gap: .5rem; margin-top: 1rem; }
+    .accessibility-option { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; width: 100%; align-items: center; gap: .7rem; padding: .72rem .78rem; border: 1px solid #eee2e7; border-radius: .8rem; color: #34233d; background: #fff; text-align: left; }
+    .accessibility-option:hover { border-color: #d9a4bb; background: #fff9fb; }
+    .accessibility-option-icon { display: grid; width: 2rem; height: 2rem; place-items: center; border-radius: .55rem; color: #96395f; background: #fff0f5; }
+    .accessibility-option strong, .accessibility-option small { display: block; }
+    .accessibility-option strong { font-size: .84rem; }
+    .accessibility-option small { margin-top: .13rem; color: #75636f; font-size: .72rem; line-height: 1.35; }
+    .accessibility-state { width: 2.15rem; height: 1.22rem; padding: .12rem; border-radius: 999px; background: #d9d3d6; transition: background .18s ease; }
+    .accessibility-state::after { display: block; width: .98rem; height: .98rem; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.2); content: ''; transition: transform .18s ease; }
+    .accessibility-option[aria-pressed="true"] { border-color: #c87699; background: #fff7fa; }
+    .accessibility-option[aria-pressed="true"] .accessibility-state { background: #b4487a; }
+    .accessibility-option[aria-pressed="true"] .accessibility-state::after { transform: translateX(.93rem); }
+    .accessibility-panel-footer { display: flex; align-items: center; justify-content: space-between; gap: .75rem; padding: .8rem 1.15rem 1rem; border-top: 1px solid #f0e3e8; background: #fff; }
+    .accessibility-panel-footer small { color: #75636f; font-size: .7rem; }
+    .accessibility-reset { border: 0; color: #8d315b; background: transparent; font-size: .78rem; font-weight: 800; text-decoration: underline; text-underline-offset: .18em; }
+    :focus-visible { outline: 3px solid #1d5bbf !important; outline-offset: 3px; }
+    html.access-text-large { font-size: 112.5%; }
+    html.access-text-extra { font-size: 125%; }
+    html.access-reading-comfort :is(p, li, .form-text, .text-secondary) { line-height: 1.8 !important; }
+    html.access-underline-links a:not(.btn):not(.accessibility-option):not(.accessibility-trigger):not(.font-scale-option) { text-decoration: underline !important; text-underline-offset: .18em; }
+    html.access-high-contrast body { color: #111 !important; background: #fff !important; }
+    html.access-high-contrast :is(.card, .form-control, .form-select, .input-group-text, .table, .alert, .site-header, .site-footer, .accessibility-panel, .accessibility-trigger) { border-color: #111 !important; box-shadow: none !important; }
+    html.access-high-contrast :is(.text-secondary, .text-muted) { color: #262626 !important; }
+    html.access-high-contrast a:not(.btn) { color: #003b93 !important; text-decoration: underline !important; }
+    html.access-high-contrast .btn-primary { border-color: #003b93 !important; background: #003b93 !important; color: #fff !important; }
+    html.access-high-contrast .btn-outline-primary { border-color: #003b93 !important; color: #003b93 !important; }
+    html.access-high-contrast .site-footer { color: #fff !important; background: #111 !important; }
+    html.access-high-contrast .site-footer :is(a, span, button) { color: #fff !important; }
+    html.access-high-contrast .accessibility-trigger { border-color: #fff !important; color: #fff !important; background: #003b93 !important; }
+    html.access-high-contrast .accessibility-panel :is(.accessibility-option, .font-scale-option) { border-color: #111 !important; color: #111 !important; background: #fff !important; }
+    html.access-high-contrast .accessibility-panel :is(.accessibility-option[aria-pressed="true"], .font-scale-option[aria-pressed="true"]) { color: #fff !important; background: #003b93 !important; }
+    html.access-high-contrast .accessibility-panel :is(.accessibility-option[aria-pressed="true"] small, .font-scale-option[aria-pressed="true"] small, .font-scale-option[aria-pressed="true"] strong) { color: #fff !important; }
+    html.access-reduce-motion *, html.access-reduce-motion *::before, html.access-reduce-motion *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; }
+    @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; } }
+    @media (max-width: 575px) { .accessibility-trigger { right: .8rem; bottom: .8rem; } .accessibility-panel { right: .8rem; bottom: 4.65rem; } }
 </style>
 <footer class="site-footer py-4" style="background:#34233d;color:#d9e1ee">
     <div class="container d-flex flex-wrap justify-content-between align-items-center gap-2" style="max-width:1180px">
         <div>
-            <a href="{% url 'catalogo' %}" class="text-decoration-none" style="color:#fff"><strong>LOGISFLOW</strong></a><span class="small ms-2">Moda femenina, compra y despacho con información clara</span>
+            <a href="{% url 'catalogo' %}" class="text-decoration-none" style="color:#fff"><i class="bi bi-box-seam me-1" aria-hidden="true"></i><strong>LOGISFLOW</strong></a><span class="small ms-2">Moda femenina online</span>
         </div>
         <div class="d-flex flex-wrap gap-3 small">
             {% if footer_admin %}
@@ -19,9 +76,120 @@
                 {% endif %}
                 {% if not user.is_staff %}<a href="{% url 'solicitar_privacidad' %}" class="text-decoration-none" style="color:#aebbd0">Soporte</a>{% endif %}
                 <a href="{% url 'politicas_despacho' %}" class="text-decoration-none" style="color:#aebbd0">Despacho</a>
-                <a href="{% url 'terminos_condiciones' %}" class="text-decoration-none" style="color:#aebbd0">Términos y privacidad</a>
+                <a href="{% url 'terminos_condiciones' %}" class="text-decoration-none" style="color:#aebbd0">Términos</a>
+                <a href="{% url 'politica_privacidad' %}" class="text-decoration-none" style="color:#aebbd0">Privacidad</a>
                 <a href="{% url 'seguimiento' %}" class="text-decoration-none" style="color:#aebbd0">Seguimiento</a>
             {% endif %}
         </div>
     </div>
 </footer>
+<button type="button" class="accessibility-trigger" id="accessibility-trigger" aria-expanded="false" aria-controls="accessibility-panel" aria-label="Abrir ajustes de accesibilidad" title="Ajustes de lectura y accesibilidad"><i class="bi bi-universal-access-circle" aria-hidden="true"></i></button>
+<section class="accessibility-panel" id="accessibility-panel" role="region" aria-labelledby="accessibility-title" hidden>
+    <header class="accessibility-panel-header d-flex align-items-start justify-content-between gap-2"><div><strong id="accessibility-title"><i class="bi bi-sliders2-vertical me-1 text-primary" aria-hidden="true"></i>Accesibilidad y lectura</strong><p>Las preferencias se guardan solo en este dispositivo.</p></div><button type="button" class="btn-close" id="accessibility-close" aria-label="Cerrar ajustes"></button></header>
+    <div class="accessibility-panel-body">
+        <span class="accessibility-section-title">TAMAÑO DE TEXTO</span>
+        <div class="font-scale-options" role="group" aria-label="Tamaño de texto">
+            <button type="button" class="font-scale-option" data-font-size="normal" aria-pressed="true"><strong>A</strong><small>Normal</small></button>
+            <button type="button" class="font-scale-option" data-font-size="large" aria-pressed="false"><strong>A+</strong><small>Amplio</small></button>
+            <button type="button" class="font-scale-option" data-font-size="extra" aria-pressed="false"><strong>A++</strong><small>Máximo</small></button>
+        </div>
+        <div class="accessibility-options">
+            <button type="button" class="accessibility-option" data-accessibility="contrast" aria-pressed="false"><span class="accessibility-option-icon"><i class="bi bi-circle-half" aria-hidden="true"></i></span><span><strong>Contraste alto</strong><small>Refuerza textos, bordes y enlaces.</small></span><span class="accessibility-state" aria-hidden="true"></span></button>
+            <button type="button" class="accessibility-option" data-accessibility="reading" aria-pressed="false"><span class="accessibility-option-icon"><i class="bi bi-text-paragraph" aria-hidden="true"></i></span><span><strong>Lectura cómoda</strong><small>Aumenta el espacio entre líneas.</small></span><span class="accessibility-state" aria-hidden="true"></span></button>
+            <button type="button" class="accessibility-option" data-accessibility="links" aria-pressed="false"><span class="accessibility-option-icon"><i class="bi bi-link-45deg" aria-hidden="true"></i></span><span><strong>Subrayar enlaces</strong><small>Hace más reconocibles los accesos.</small></span><span class="accessibility-state" aria-hidden="true"></span></button>
+            <button type="button" class="accessibility-option" data-accessibility="motion" aria-pressed="false"><span class="accessibility-option-icon"><i class="bi bi-pause-circle" aria-hidden="true"></i></span><span><strong>Reducir movimiento</strong><small>Minimiza animaciones y transiciones.</small></span><span class="accessibility-state" aria-hidden="true"></span></button>
+        </div>
+    </div>
+    <footer class="accessibility-panel-footer"><small><i class="bi bi-keyboard me-1" aria-hidden="true"></i>Tab permite navegar con teclado.</small><button type="button" class="accessibility-reset" data-accessibility="reset">Restablecer</button></footer>
+    <span id="accessibility-status" class="visually-hidden" aria-live="polite"></span>
+</section>
+<script>
+    (() => {
+        const root = document.documentElement;
+        const preferencesKey = 'logisflow-accessibility';
+        const trigger = document.getElementById('accessibility-trigger');
+        const panel = document.getElementById('accessibility-panel');
+        const close = document.getElementById('accessibility-close');
+        const main = document.querySelector('main');
+
+        if (main && !main.id) main.id = 'contenido-principal';
+        if (main) {
+            main.setAttribute('tabindex', '-1');
+            const skipLink = document.createElement('a');
+            skipLink.className = 'skip-link';
+            skipLink.href = '#contenido-principal';
+            skipLink.textContent = 'Saltar al contenido principal';
+            document.body.prepend(skipLink);
+        }
+
+        const loadPreferences = () => {
+            try { return JSON.parse(localStorage.getItem(preferencesKey)) || {}; } catch { return {}; }
+        };
+        const savePreferences = (preferences) => {
+            try { localStorage.setItem(preferencesKey, JSON.stringify(preferences)); } catch { /* Se mantiene durante la visita si el navegador bloquea el almacenamiento */ }
+        };
+        const status = document.getElementById('accessibility-status');
+        const classes = {
+            contrast: 'access-high-contrast',
+            reading: 'access-reading-comfort',
+            links: 'access-underline-links',
+            motion: 'access-reduce-motion',
+        };
+        const apply = (preferences) => {
+            const fontSize = ['normal', 'large', 'extra'].includes(preferences.fontSize) ? preferences.fontSize : 'normal';
+            root.classList.toggle('access-text-large', fontSize === 'large');
+            root.classList.toggle('access-text-extra', fontSize === 'extra');
+            Object.entries(classes).forEach(([name, className]) => root.classList.toggle(className, Boolean(preferences[name])));
+            document.querySelectorAll('[data-font-size]').forEach((button) => {
+                button.setAttribute('aria-pressed', String(button.dataset.fontSize === fontSize));
+            });
+            document.querySelectorAll('[data-accessibility]').forEach((button) => {
+                const name = button.dataset.accessibility;
+                if (name !== 'reset') button.setAttribute('aria-pressed', String(Boolean(preferences[name])));
+            });
+        };
+        let preferences = loadPreferences();
+        apply(preferences);
+
+        const describePreference = (name, enabled) => ({
+            contrast: `Contraste alto ${enabled ? 'activado' : 'desactivado'}.`,
+            reading: `Lectura cómoda ${enabled ? 'activada' : 'desactivada'}.`,
+            links: `Subrayado de enlaces ${enabled ? 'activado' : 'desactivado'}.`,
+            motion: `Reducción de movimiento ${enabled ? 'activada' : 'desactivada'}.`,
+        }[name]);
+        const closePanel = () => { panel.hidden = true; trigger.setAttribute('aria-expanded', 'false'); };
+        trigger.addEventListener('click', () => {
+            panel.hidden = !panel.hidden;
+            trigger.setAttribute('aria-expanded', String(!panel.hidden));
+            if (!panel.hidden) {
+                status.textContent = 'Ajustes de accesibilidad abiertos.';
+                panel.querySelector('[data-font-size][aria-pressed="true"]').focus();
+            }
+        });
+        close.addEventListener('click', () => { closePanel(); trigger.focus(); });
+        document.addEventListener('keydown', (event) => {
+            if (event.key === 'Escape' && !panel.hidden) { closePanel(); trigger.focus(); }
+        });
+        document.addEventListener('click', (event) => {
+            if (!panel.hidden && !panel.contains(event.target) && !trigger.contains(event.target)) closePanel();
+        });
+        document.querySelectorAll('[data-font-size]').forEach((button) => {
+            button.addEventListener('click', () => {
+                preferences.fontSize = button.dataset.fontSize;
+                savePreferences(preferences);
+                apply(preferences);
+                status.textContent = `Tamaño de texto ${button.textContent.trim()} aplicado.`;
+            });
+        });
+        document.querySelectorAll('[data-accessibility]').forEach((button) => {
+            button.addEventListener('click', () => {
+                const name = button.dataset.accessibility;
+                if (name === 'reset') preferences = {};
+                else preferences[name] = !preferences[name];
+                savePreferences(preferences);
+                apply(preferences);
+                status.textContent = name === 'reset' ? 'Preferencias de accesibilidad restablecidas.' : describePreference(name, Boolean(preferences[name]));
+            });
+        });
+    })();
+</script>
