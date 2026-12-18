@@ -247,7 +247,7 @@ def _nombre_usuario_cliente():
             return nombre
 
 
-def _enviar_verificacion_correo_cliente(request, cliente):
+def _enviar_verificacion_correo_cliente(request, cliente, destinatario=None):
     # Envía el enlace para activar la cuenta
     usuario = cliente.usuario
     uidb64 = urlsafe_base64_encode(force_bytes(usuario.pk))
@@ -267,7 +267,7 @@ def _enviar_verificacion_correo_cliente(request, cliente):
             'No compartas este enlace con nadie.'
         ),
         from_email=settings.DEFAULT_FROM_EMAIL,
-        recipient_list=[cliente.email],
+        recipient_list=[destinatario or cliente.email],
         fail_silently=False,
     )
 
@@ -1027,35 +1027,42 @@ def solicitar_recuperacion_clave_cliente(request):
         if not recaptcha_valido:
             form.add_error(None, mensaje_recaptcha)
         else:
+            correo_solicitado = form.cleaned_data['email']
             cliente = Cliente.objects.select_related('usuario').filter(
-                email__iexact=form.cleaned_data['email'],
+                Q(email__iexact=correo_solicitado) | Q(usuario__email__iexact=correo_solicitado),
                 anonimizado_en__isnull=True,
-                usuario__is_active=True,
                 usuario__is_staff=False,
             ).first()
             if cliente and cliente.usuario_id:
                 usuario = cliente.usuario
-                uidb64 = urlsafe_base64_encode(force_bytes(usuario.pk))
-                token = default_token_generator.make_token(usuario)
-                enlace = request.build_absolute_uri(reverse(
-                    'restablecer_clave_cliente',
-                    kwargs={'uidb64': uidb64, 'token': token},
-                ))
                 try:
-                    send_mail(
-                        subject='Restablece tu contraseña de LogisFlow',
-                        message=(
-                            f'Hola {cliente.nombre},\n\n'
-                            'Recibimos una solicitud para restablecer la contraseña de tu cuenta cliente. '
-                            'Usa este enlace temporal para crear una nueva contraseña:\n\n'
-                            f'{enlace}\n\n'
-                            'Si no solicitaste este cambio, puedes ignorar este correo. '
-                            'Tu contraseña actual seguirá protegida.'
-                        ),
-                        from_email=settings.DEFAULT_FROM_EMAIL,
-                        recipient_list=[cliente.email],
-                        fail_silently=False,
-                    )
+                    if not usuario.is_active:
+                        _enviar_verificacion_correo_cliente(
+                            request,
+                            cliente,
+                            destinatario=correo_solicitado,
+                        )
+                    else:
+                        uidb64 = urlsafe_base64_encode(force_bytes(usuario.pk))
+                        token = default_token_generator.make_token(usuario)
+                        enlace = request.build_absolute_uri(reverse(
+                            'restablecer_clave_cliente',
+                            kwargs={'uidb64': uidb64, 'token': token},
+                        ))
+                        send_mail(
+                            subject='Restablece tu contraseña de LogisFlow',
+                            message=(
+                                f'Hola {cliente.nombre},\n\n'
+                                'Recibimos una solicitud para restablecer la contraseña de tu cuenta cliente. '
+                                'Usa este enlace temporal para crear una nueva contraseña:\n\n'
+                                f'{enlace}\n\n'
+                                'Si no solicitaste este cambio, puedes ignorar este correo. '
+                                'Tu contraseña actual seguirá protegida.'
+                            ),
+                            from_email=settings.DEFAULT_FROM_EMAIL,
+                            recipient_list=[correo_solicitado],
+                            fail_silently=False,
+                        )
                 except Exception:
                     logger.exception('No fue posible enviar el correo de recuperación de contraseña.')
                     messages.error(request, 'No pudimos enviar el correo en este momento. Inténtalo nuevamente más tarde.')
@@ -1065,7 +1072,7 @@ def solicitar_recuperacion_clave_cliente(request):
                     })
 
             # La respuesta no revela si el correo tiene una cuenta
-            messages.success(request, 'Si el correo corresponde a una cuenta cliente, recibirás un enlace temporal para restablecer tu contraseña.')
+            messages.success(request, 'Si el correo corresponde a una cuenta cliente, recibirás instrucciones para acceder o restablecer tu contraseña.')
             return redirect('iniciar_sesion_cliente')
 
     return render(request, 'recuperar_clave.html', {
