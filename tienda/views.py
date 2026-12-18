@@ -49,7 +49,9 @@ from .forms import (
     SolicitudRecuperacionClaveClienteForm,
     SolicitudPrivacidadForm,
     TallaForm,
+    normalizar_email,
     normalizar_rut,
+    normalizar_telefono,
 )
 from .logistica import (
     OPCIONES_ENTREGA,
@@ -1690,13 +1692,21 @@ def crear_pedido(request):
         entrega_previsualizada = None
     if request.method == 'POST' and form.is_valid() and cliente_sesion:
         campos_protegidos = {
-            'rut': cliente_sesion.rut,
-            'nombre': cliente_sesion.nombre,
-            'email': cliente_sesion.email or '',
-            'telefono': cliente_sesion.telefono or '',
+            'rut': normalizar_rut(cliente_sesion.rut),
+            'nombre': normalizar_texto_inicial(
+                ' '.join((cliente_sesion.nombre or '').split())
+            ).casefold(),
+            'email': normalizar_email(cliente_sesion.email or ''),
+            'telefono': normalizar_telefono(cliente_sesion.telefono or ''),
+        }
+        datos_enviados = {
+            'rut': form.cleaned_data['rut'],
+            'nombre': form.cleaned_data['nombre'].casefold(),
+            'email': form.cleaned_data['email'],
+            'telefono': form.cleaned_data['telefono'],
         }
         for campo, valor_registrado in campos_protegidos.items():
-            if form.cleaned_data[campo] != valor_registrado:
+            if datos_enviados[campo] != valor_registrado:
                 form.add_error(
                     campo,
                     'Este dato está protegido en tu cuenta. Solicita una rectificación si necesitas cambiarlo.',
